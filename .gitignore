@@ -1,0 +1,22 @@
+# Wails & Go
+build/bin
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Local app/user data & models
+*.db
+*.db-wal
+*.db-shm
+models/*.gguf
+.env
+.DS_Store
+Thumbs.db
