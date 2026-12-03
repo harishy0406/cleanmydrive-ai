@@ -1,0 +1,101 @@
+import {
+  GetAppInfo,
+  GetConfig,
+  GetStorageOverview,
+  GetUserDirectories,
+  ResetConfig,
+  UpdateConfig,
+} from '../../wailsjs/go/app/App';
+import { config as wailsConfig } from '../../wailsjs/go/models';
+import type { AppConfig, AppInfo, StorageOverview, UserDirectories } from '../types/app';
+
+const hasWailsRuntime = () =>
+  typeof window !== 'undefined' && Boolean((window as unknown as { go?: unknown }).go);
+
+const FALLBACK_CONFIG: AppConfig = {
+  theme: 'dark',
+  launch_on_startup: false,
+  scan_exclusions: [],
+  protected_paths: [],
+  confirm_tier1_cleanup: true,
+  ai_enabled: false,
+  selected_model_id: '',
+  quarantine_retention_days: 14,
+  quarantine_max_gb: 10,
+  leak_monitor_enabled: true,
+  memory_retention_enabled: true,
+  scan_concurrency: 4,
+  rule_auto_update: false,
+};
+
+export const backendService = {
+  async getAppInfo(): Promise<AppInfo> {
+    if (!hasWailsRuntime()) {
+      return {
+        name: 'CleanMyDrive AI',
+        version: '0.1.0-phase1',
+        phase: 'Phase 1: Foundation & Drive Discovery',
+        os: 'windows',
+        arch: 'amd64',
+        app_data_dir: '%LOCALAPPDATA%\\CleanMyDriveAI',
+        config_path: '%LOCALAPPDATA%\\CleanMyDriveAI\\config.json',
+        db_path: '%LOCALAPPDATA%\\CleanMyDriveAI\\cleanmydrive.db',
+        log_path: '%LOCALAPPDATA%\\CleanMyDriveAI\\logs\\app.log',
+        db_healthy: true,
+      };
+    }
+    return GetAppInfo();
+  },
+
+  async getStorageOverview(): Promise<StorageOverview> {
+    if (!hasWailsRuntime()) {
+      return {
+        drives: [],
+        total_capacity: 0,
+        total_used: 0,
+        total_available: 0,
+        used_percent: 0,
+        fixed_drive_count: 0,
+        removable_count: 0,
+      };
+    }
+    return (await GetStorageOverview()) as StorageOverview;
+  },
+
+  async getUserDirectories(): Promise<UserDirectories> {
+    if (!hasWailsRuntime()) {
+      return {
+        user_profile: '',
+        local_app_data: '',
+        app_data: '',
+        program_data: '',
+        temp: '',
+        tmp: '',
+        downloads: '',
+        documents: '',
+        desktop: '',
+        pictures: '',
+        videos: '',
+        system_drive: '',
+        windows_dir: '',
+      };
+    }
+    return GetUserDirectories();
+  },
+
+  async getConfig(): Promise<AppConfig> {
+    if (!hasWailsRuntime()) return FALLBACK_CONFIG;
+    return (await GetConfig()) as AppConfig;
+  },
+
+  async updateConfig(cfg: AppConfig): Promise<AppConfig> {
+    if (!hasWailsRuntime()) return cfg;
+    const payload = wailsConfig.Config.createFrom(cfg);
+    return (await UpdateConfig(payload)) as AppConfig;
+  },
+
+  async resetConfig(): Promise<AppConfig> {
+    if (!hasWailsRuntime()) return FALLBACK_CONFIG;
+    return (await ResetConfig()) as AppConfig;
+  },
+};
