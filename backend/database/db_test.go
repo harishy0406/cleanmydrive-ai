@@ -55,5 +55,5 @@ func TestOpenAndMigrateCreatesAllTables(t *testing.T) {
 
 	var migrationCount int
 	require.NoError(t, reopened.SQL().QueryRow(`SELECT COUNT(1) FROM schema_migrations`).Scan(&migrationCount))
-	assert.Equal(t, 2, migrationCount)
+	assert.Equal(t, 3, migrationCount)
 }
