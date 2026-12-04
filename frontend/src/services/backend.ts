@@ -1,13 +1,29 @@
 import {
+  CancelScan,
   GetAppInfo,
   GetConfig,
+  GetLatestScan,
+  GetScanChildren,
+  GetScanHistory,
   GetStorageOverview,
   GetUserDirectories,
   ResetConfig,
+  StartScan,
   UpdateConfig,
 } from '../../wailsjs/go/app/App';
 import { config as wailsConfig } from '../../wailsjs/go/models';
-import type { AppConfig, AppInfo, StorageOverview, UserDirectories } from '../types/app';
+import { EventsOn } from '../../wailsjs/runtime/runtime';
+import type {
+  AppConfig,
+  AppInfo,
+  DirNode,
+  ScanMode,
+  ScanProgress,
+  ScanSession,
+  ScanSummary,
+  StorageOverview,
+  UserDirectories,
+} from '../types/app';
 
 const hasWailsRuntime = () =>
   typeof window !== 'undefined' && Boolean((window as unknown as { go?: unknown }).go);
@@ -33,8 +49,8 @@ export const backendService = {
     if (!hasWailsRuntime()) {
       return {
         name: 'CleanMyDrive AI',
-        version: '0.1.0-phase1',
-        phase: 'Phase 1: Foundation & Drive Discovery',
+        version: '0.2.0-phase2',
+        phase: 'Phase 2: Intelligent Storage Scanner',
         os: 'windows',
         arch: 'amd64',
         app_data_dir: '%LOCALAPPDATA%\\CleanMyDriveAI',
@@ -97,5 +113,54 @@ export const backendService = {
   async resetConfig(): Promise<AppConfig> {
     if (!hasWailsRuntime()) return FALLBACK_CONFIG;
     return (await ResetConfig()) as AppConfig;
+  },
+
+  async startScan(mode: ScanMode, targetPath = ''): Promise<string> {
+    if (!hasWailsRuntime()) return 'mock-scan';
+    return StartScan(mode, targetPath);
+  },
+
+  async cancelScan(): Promise<void> {
+    if (!hasWailsRuntime()) return;
+    return CancelScan();
+  },
+
+  async getLatestScan(drivePath = ''): Promise<ScanSummary | null> {
+    if (!hasWailsRuntime()) return null;
+    const res = await GetLatestScan(drivePath);
+    return res ? (res as unknown as ScanSummary) : null;
+  },
+
+  async getScanChildren(
+    scanID: string,
+    parentPath: string,
+    search = '',
+    minSizeBytes = 0,
+    statusFilter = ''
+  ): Promise<DirNode[]> {
+    if (!hasWailsRuntime()) return [];
+    const res = await GetScanChildren(scanID, parentPath, search, minSizeBytes, statusFilter);
+    return (res ?? []) as unknown as DirNode[];
+  },
+
+  async getScanHistory(limit = 15): Promise<ScanSession[]> {
+    if (!hasWailsRuntime()) return [];
+    const res = await GetScanHistory(limit);
+    return (res ?? []) as unknown as ScanSession[];
+  },
+
+  onScanProgress(cb: (progress: ScanProgress) => void): () => void {
+    if (!hasWailsRuntime()) return () => {};
+    return EventsOn('scan:progress', cb);
+  },
+
+  onScanComplete(cb: (summary: ScanSummary | null) => void): () => void {
+    if (!hasWailsRuntime()) return () => {};
+    return EventsOn('scan:complete', cb);
+  },
+
+  onScanError(cb: (err: { scan_id: string; error: string }) => void): () => void {
+    if (!hasWailsRuntime()) return () => {};
+    return EventsOn('scan:error', cb);
   },
 };

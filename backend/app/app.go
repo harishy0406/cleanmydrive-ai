@@ -13,9 +13,11 @@ import (
 	"cleanmydrive-ai/backend/logger"
 	"cleanmydrive-ai/backend/platform"
 	winplatform "cleanmydrive-ai/backend/platform/windows"
+	"cleanmydrive-ai/backend/scanner"
+	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-const AppVersion = "0.1.0-phase1"
+const AppVersion = "0.2.0-phase2"
 
 // AppInfo exposes diagnostics and runtime metadata to the frontend.
 type AppInfo struct {
@@ -40,6 +42,7 @@ type App struct {
 	db         *database.DB
 	osAdapter  platform.OSAdapter
 	discovery  *discovery.Service
+	scanner    *scanner.Service
 	initErr    error
 }
 
@@ -86,6 +89,17 @@ func (a *App) Startup(ctx context.Context) {
 
 	a.osAdapter = winplatform.NewAdapter()
 	a.discovery = discovery.NewService(a.osAdapter, a.db, a.log.Slog())
+	a.scanner = scanner.NewService(
+		a.osAdapter,
+		a.db,
+		a.cfg,
+		a.log.Slog(),
+		func(eventName string, data ...any) {
+			if a.ctx != nil {
+				wailsruntime.EventsEmit(a.ctx, eventName, data...)
+			}
+		},
+	)
 
 	if _, err := a.discovery.RefreshDrives(); err != nil {
 		a.log.Slog().Warn("initial drive refresh failed", "error", err)
@@ -94,8 +108,11 @@ func (a *App) Startup(ctx context.Context) {
 	a.log.Slog().Info("CleanMyDrive AI started", "version", AppVersion, "data_dir", dataDir)
 }
 
-// Shutdown releases database and logger resources cleanly.
+// Shutdown cancels any active scan and releases database and logger resources cleanly.
 func (a *App) Shutdown(_ context.Context) {
+	if a.scanner != nil {
+		_ = a.scanner.CancelScan()
+	}
 	if a.log != nil {
 		a.log.Slog().Info("CleanMyDrive AI shutting down")
 	}
@@ -112,7 +129,7 @@ func (a *App) GetAppInfo() AppInfo {
 	info := AppInfo{
 		Name:       "CleanMyDrive AI",
 		Version:    AppVersion,
-		Phase:      "Phase 1: Foundation & Drive Discovery",
+		Phase:      "Phase 2: Intelligent Storage Scanner",
 		OS:         runtime.GOOS,
 		Arch:       runtime.GOARCH,
 		AppDataDir: a.appDataDir,
@@ -187,4 +204,62 @@ func (a *App) UpdateConfig(cfg config.Config) (config.Config, error) {
 // ResetConfig restores default settings and persists them.
 func (a *App) ResetConfig() (config.Config, error) {
 	return a.UpdateConfig(config.DefaultConfig())
+}
+
+// StartScan starts an asynchronous filesystem scan and returns its scan_id.
+func (a *App) StartScan(mode string, targetPath string) (string, error) {
+	if a.initErr != nil {
+		return "", a.initErr
+	}
+	if a.scanner == nil {
+		return "", fmt.Errorf("scanner service not initialized")
+	}
+	return a.scanner.StartScan(scanner.ScanMode(mode), targetPath)
+}
+
+// CancelScan cancels the currently running scan if one is active.
+func (a *App) CancelScan() error {
+	if a.scanner == nil {
+		return nil
+	}
+	return a.scanner.CancelScan()
+}
+
+// GetLatestScan returns the most recent completed or cancelled scan summary.
+func (a *App) GetLatestScan(drivePath string) (*scanner.ScanSummary, error) {
+	if a.initErr != nil {
+		return nil, a.initErr
+	}
+	if a.scanner == nil {
+		return nil, fmt.Errorf("scanner service not initialized")
+	}
+	return a.scanner.GetLatestSummary(drivePath)
+}
+
+// GetScanChildren returns child directories for drill-down browsing in Storage Analyzer.
+func (a *App) GetScanChildren(
+	scanID string,
+	parentPath string,
+	search string,
+	minSizeBytes int64,
+	statusFilter string,
+) ([]scanner.DirNode, error) {
+	if a.initErr != nil {
+		return nil, a.initErr
+	}
+	if a.scanner == nil {
+		return nil, fmt.Errorf("scanner service not initialized")
+	}
+	return a.scanner.GetChildren(scanID, parentPath, search, minSizeBytes, statusFilter)
+}
+
+// GetScanHistory returns recent scan sessions.
+func (a *App) GetScanHistory(limit int) ([]scanner.ScanSession, error) {
+	if a.initErr != nil {
+		return nil, a.initErr
+	}
+	if a.scanner == nil {
+		return nil, fmt.Errorf("scanner service not initialized")
+	}
+	return a.scanner.GetSessions(limit)
 }
