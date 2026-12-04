@@ -109,7 +109,12 @@ export function App() {
           />
         );
       case 'analyzer':
-        return <StorageAnalyzerPage directories={userDirs} />;
+        return (
+          <StorageAnalyzerPage
+            drives={overview?.drives ?? []}
+            directories={userDirs}
+          />
+        );
       case 'recommendations':
         return (
           <PlaceholderSectionPage

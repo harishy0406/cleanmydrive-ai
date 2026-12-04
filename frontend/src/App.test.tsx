@@ -11,6 +11,14 @@ vi.mock('./services/backend', () => ({
     getConfig: vi.fn(),
     updateConfig: vi.fn(),
     resetConfig: vi.fn(),
+    startScan: vi.fn(),
+    cancelScan: vi.fn(),
+    getLatestScan: vi.fn(),
+    getScanChildren: vi.fn(),
+    getScanHistory: vi.fn(),
+    onScanProgress: vi.fn(() => () => {}),
+    onScanComplete: vi.fn(() => () => {}),
+    onScanError: vi.fn(() => () => {}),
   },
 }));
 
