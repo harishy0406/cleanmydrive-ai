@@ -8,20 +8,20 @@ os_targets:
   - windows
 path_discovery:
   method: environment
-  variable: TEMP
+  variable: LOCALAPPDATA
   relative_path: ""
 target_patterns:
-  - "*"
+  - Temp
 exclude_patterns:
   - CleanMyDriveAI
 conditions:
-  target_is_directory: false
+  target_is_directory: true
   min_age_days: 1
 cleanup:
   method: recycle_bin
   quarantine_supported: true
   requires_elevation: false
-description: Temporary files created by Windows applications in the user's Temp folder.
+description: Temporary files created by Windows applications in the user's LocalAppData Temp folder.
 reason: Applications create temporary scratch files here and frequently leave them behind after closing.
 regenerable: true
 warnings:

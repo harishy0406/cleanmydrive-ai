@@ -230,15 +230,18 @@ func isAnyProcessRunning(names []string, running map[string]bool) bool {
 }
 
 func isExcludedByRule(path string, excludes []string) bool {
-	lower := strings.ToLower(path)
-	base := strings.ToLower(filepath.Base(path))
+	segments := strings.FieldsFunc(strings.ToLower(filepath.Clean(path)), func(r rune) bool {
+		return r == '/' || r == '\\'
+	})
 	for _, ex := range excludes {
 		exLow := strings.ToLower(strings.TrimSpace(ex))
 		if exLow == "" {
 			continue
 		}
-		if base == exLow || strings.Contains(lower, exLow) {
-			return true
+		for _, seg := range segments {
+			if seg == exLow {
+				return true
+			}
 		}
 	}
 	return false
