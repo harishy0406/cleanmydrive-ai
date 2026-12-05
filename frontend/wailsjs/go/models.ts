@@ -1,3 +1,157 @@
+export namespace aimodels {
+	
+	export class ModelAsset {
+	    model_entry_id: string;
+	    scan_id: string;
+	    runtime: string;
+	    model_name: string;
+	    path: string;
+	    size_bytes: number;
+	    partial_hash: string;
+	    last_accessed: string;
+	    dependent_apps: string[];
+	    is_duplicate: boolean;
+	    duplicate_of: string;
+	    risk_tier: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ModelAsset(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.model_entry_id = source["model_entry_id"];
+	        this.scan_id = source["scan_id"];
+	        this.runtime = source["runtime"];
+	        this.model_name = source["model_name"];
+	        this.path = source["path"];
+	        this.size_bytes = source["size_bytes"];
+	        this.partial_hash = source["partial_hash"];
+	        this.last_accessed = source["last_accessed"];
+	        this.dependent_apps = source["dependent_apps"];
+	        this.is_duplicate = source["is_duplicate"];
+	        this.duplicate_of = source["duplicate_of"];
+	        this.risk_tier = source["risk_tier"];
+	    }
+	}
+	export class InventoryReport {
+	    assets: ModelAsset[];
+	    total_bytes: number;
+	    duplicate_bytes: number;
+	    duplicate_count: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new InventoryReport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.assets = this.convertValues(source["assets"], ModelAsset);
+	        this.total_bytes = source["total_bytes"];
+	        this.duplicate_bytes = source["duplicate_bytes"];
+	        this.duplicate_count = source["duplicate_count"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
+export namespace analyzer {
+	
+	export class DetectionReport {
+	    generated_at: string;
+	    scan_id: string;
+	    rule_matches: rules.RuleMatch[];
+	    rule_conflicts: rules.RuleConflict[];
+	    app_footprints: footprints.AppFootprint[];
+	    ai_models: aimodels.InventoryReport;
+	    projects: projects.ProjectFinding[];
+	    total_cleanable_bytes: number;
+	    total_project_artifact_bytes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new DetectionReport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.generated_at = source["generated_at"];
+	        this.scan_id = source["scan_id"];
+	        this.rule_matches = this.convertValues(source["rule_matches"], rules.RuleMatch);
+	        this.rule_conflicts = this.convertValues(source["rule_conflicts"], rules.RuleConflict);
+	        this.app_footprints = this.convertValues(source["app_footprints"], footprints.AppFootprint);
+	        this.ai_models = this.convertValues(source["ai_models"], aimodels.InventoryReport);
+	        this.projects = this.convertValues(source["projects"], projects.ProjectFinding);
+	        this.total_cleanable_bytes = source["total_cleanable_bytes"];
+	        this.total_project_artifact_bytes = source["total_project_artifact_bytes"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class RuleSummary {
+	    id: string;
+	    version: string;
+	    name: string;
+	    app_name: string;
+	    category: string;
+	    risk_tier: string;
+	    description: string;
+	    regenerable: boolean;
+	    enabled: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new RuleSummary(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.version = source["version"];
+	        this.name = source["name"];
+	        this.app_name = source["app_name"];
+	        this.category = source["category"];
+	        this.risk_tier = source["risk_tier"];
+	        this.description = source["description"];
+	        this.regenerable = source["regenerable"];
+	        this.enabled = source["enabled"];
+	    }
+	}
+
+}
+
 export namespace app {
 	
 	export class AppInfo {
@@ -121,6 +275,77 @@ export namespace discovery {
 
 }
 
+export namespace footprints {
+	
+	export class AppComponent {
+	    label: string;
+	    path: string;
+	    size_bytes: number;
+	    kind: string;
+	    cleanable: boolean;
+	    risk_tier: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AppComponent(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.label = source["label"];
+	        this.path = source["path"];
+	        this.size_bytes = source["size_bytes"];
+	        this.kind = source["kind"];
+	        this.cleanable = source["cleanable"];
+	        this.risk_tier = source["risk_tier"];
+	    }
+	}
+	export class AppFootprint {
+	    footprint_id: string;
+	    scan_id: string;
+	    app_id: string;
+	    app_name: string;
+	    install_path: string;
+	    total_bytes: number;
+	    cleanable_bytes: number;
+	    components: AppComponent[];
+	
+	    static createFrom(source: any = {}) {
+	        return new AppFootprint(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.footprint_id = source["footprint_id"];
+	        this.scan_id = source["scan_id"];
+	        this.app_id = source["app_id"];
+	        this.app_name = source["app_name"];
+	        this.install_path = source["install_path"];
+	        this.total_bytes = source["total_bytes"];
+	        this.cleanable_bytes = source["cleanable_bytes"];
+	        this.components = this.convertValues(source["components"], AppComponent);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
 export namespace platform {
 	
 	export class DriveInfo {
@@ -189,6 +414,148 @@ export namespace platform {
 	        this.videos = source["videos"];
 	        this.system_drive = source["system_drive"];
 	        this.windows_dir = source["windows_dir"];
+	    }
+	}
+
+}
+
+export namespace projects {
+	
+	export class ArtifactDir {
+	    name: string;
+	    path: string;
+	    size_bytes: number;
+	    kind: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ArtifactDir(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.path = source["path"];
+	        this.size_bytes = source["size_bytes"];
+	        this.kind = source["kind"];
+	    }
+	}
+	export class ProjectFinding {
+	    project_id: string;
+	    name: string;
+	    path: string;
+	    project_type: string;
+	    has_git: boolean;
+	    inactive_days: number;
+	    last_source_edit: string;
+	    total_artifact_size: number;
+	    artifacts: ArtifactDir[];
+	    stale: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new ProjectFinding(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.project_id = source["project_id"];
+	        this.name = source["name"];
+	        this.path = source["path"];
+	        this.project_type = source["project_type"];
+	        this.has_git = source["has_git"];
+	        this.inactive_days = source["inactive_days"];
+	        this.last_source_edit = source["last_source_edit"];
+	        this.total_artifact_size = source["total_artifact_size"];
+	        this.artifacts = this.convertValues(source["artifacts"], ArtifactDir);
+	        this.stale = source["stale"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
+export namespace rules {
+	
+	export class RuleConflict {
+	    path: string;
+	    winning_rule: string;
+	    skipped_rule: string;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RuleConflict(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.winning_rule = source["winning_rule"];
+	        this.skipped_rule = source["skipped_rule"];
+	        this.reason = source["reason"];
+	    }
+	}
+	export class RuleMatch {
+	    match_id: string;
+	    rule_id: string;
+	    rule_name: string;
+	    app_name: string;
+	    category: string;
+	    risk_tier: string;
+	    path: string;
+	    size_bytes: number;
+	    file_count: number;
+	    last_modified: string;
+	    cleanup_method: string;
+	    quarantine_supported: boolean;
+	    requires_elevation: boolean;
+	    active_process_detected: boolean;
+	    description: string;
+	    reason: string;
+	    regenerable: boolean;
+	    warnings: string[];
+	    recommended_procedure: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RuleMatch(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.match_id = source["match_id"];
+	        this.rule_id = source["rule_id"];
+	        this.rule_name = source["rule_name"];
+	        this.app_name = source["app_name"];
+	        this.category = source["category"];
+	        this.risk_tier = source["risk_tier"];
+	        this.path = source["path"];
+	        this.size_bytes = source["size_bytes"];
+	        this.file_count = source["file_count"];
+	        this.last_modified = source["last_modified"];
+	        this.cleanup_method = source["cleanup_method"];
+	        this.quarantine_supported = source["quarantine_supported"];
+	        this.requires_elevation = source["requires_elevation"];
+	        this.active_process_detected = source["active_process_detected"];
+	        this.description = source["description"];
+	        this.reason = source["reason"];
+	        this.regenerable = source["regenerable"];
+	        this.warnings = source["warnings"];
+	        this.recommended_procedure = source["recommended_procedure"];
 	    }
 	}
 
