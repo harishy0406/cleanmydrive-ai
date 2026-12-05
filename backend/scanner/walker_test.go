@@ -22,6 +22,7 @@ func (m *mockOSAdapter) GetUserDirectories() (platform.UserDirectories, error) {
 	return platform.UserDirectories{}, nil
 }
 func (m *mockOSAdapter) ListRunningProcesses() ([]platform.ProcessInfo, error) { return nil, nil }
+func (m *mockOSAdapter) ListInstalledApps() ([]platform.InstalledApp, error) { return nil, nil }
 func (m *mockOSAdapter) IsReparsePoint(path string) (bool, error) {
 	if m.reparsePaths == nil {
 		return false, nil

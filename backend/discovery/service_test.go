@@ -31,6 +31,10 @@ func (s *stubOSAdapter) ListRunningProcesses() ([]platform.ProcessInfo, error) {
 	return nil, nil
 }
 
+func (s *stubOSAdapter) ListInstalledApps() ([]platform.InstalledApp, error) {
+	return nil, nil
+}
+
 func TestRefreshDrivesAggregatesAndPersists(t *testing.T) {
 	db, err := database.Open(filepath.Join(t.TempDir(), "discovery.db"))
 	require.NoError(t, err)

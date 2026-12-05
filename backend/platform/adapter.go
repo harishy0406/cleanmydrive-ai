@@ -38,10 +38,18 @@ type ProcessInfo struct {
 	Name string `json:"name"`
 }
 
+// InstalledApp represents an application discovered from the OS registry/package database.
+type InstalledApp struct {
+	Name            string `json:"name"`
+	Publisher       string `json:"publisher"`
+	InstallLocation string `json:"install_location"`
+}
+
 // OSAdapter defines the OS-specific boundary so core storage logic stays portable.
 type OSAdapter interface {
 	ListDrives() ([]DriveInfo, error)
 	GetUserDirectories() (UserDirectories, error)
 	IsReparsePoint(path string) (bool, error)
 	ListRunningProcesses() ([]ProcessInfo, error)
+	ListInstalledApps() ([]InstalledApp, error)
 }
