@@ -1,0 +1,29 @@
+id: steam-shader-cache
+version: "1.0.0"
+name: Steam Shader & HTTP Cache
+app_name: Steam
+category: gaming
+risk_tier: review
+os_targets:
+  - windows
+path_discovery:
+  method: environment
+  variable: LOCALAPPDATA
+  relative_path: Steam
+target_patterns:
+  - htmlcache
+  - appcache
+conditions:
+  target_is_directory: true
+  process_names:
+    - steam.exe
+cleanup:
+  method: quarantine
+  quarantine_supported: true
+description: Steam client web browser and HTTP cache directories.
+reason: Steam caches store pages and launcher assets locally and often grows large over time.
+regenerable: true
+warnings:
+  - Steam may re-download storefront UI assets on next launch.
+recommended_procedure: Close Steam and quarantine web cache folders.
+enabled: true

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 
+	"cleanmydrive-ai/backend/analyzer"
 	"cleanmydrive-ai/backend/config"
 	"cleanmydrive-ai/backend/database"
 	"cleanmydrive-ai/backend/discovery"
@@ -17,7 +18,7 @@ import (
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-const AppVersion = "0.2.0-phase2"
+const AppVersion = "0.3.0-phase3"
 
 // AppInfo exposes diagnostics and runtime metadata to the frontend.
 type AppInfo struct {
@@ -43,6 +44,7 @@ type App struct {
 	osAdapter  platform.OSAdapter
 	discovery  *discovery.Service
 	scanner    *scanner.Service
+	analyzer   *analyzer.Service
 	initErr    error
 }
 
@@ -105,6 +107,13 @@ func (a *App) Startup(ctx context.Context) {
 		a.log.Slog().Warn("initial drive refresh failed", "error", err)
 	}
 
+	analyzerSvc, err := analyzer.NewService(a.osAdapter, a.db, a.log.Slog())
+	if err != nil {
+		a.log.Slog().Error("failed to initialize analyzer", "error", err)
+	} else {
+		a.analyzer = analyzerSvc
+	}
+
 	a.log.Slog().Info("CleanMyDrive AI started", "version", AppVersion, "data_dir", dataDir)
 }
 
@@ -129,7 +138,7 @@ func (a *App) GetAppInfo() AppInfo {
 	info := AppInfo{
 		Name:       "CleanMyDrive AI",
 		Version:    AppVersion,
-		Phase:      "Phase 2: Intelligent Storage Scanner",
+		Phase:      "Phase 3: Bloat Detection & Intelligence",
 		OS:         runtime.GOOS,
 		Arch:       runtime.GOARCH,
 		AppDataDir: a.appDataDir,
@@ -262,4 +271,48 @@ func (a *App) GetScanHistory(limit int) ([]scanner.ScanSession, error) {
 		return nil, fmt.Errorf("scanner service not initialized")
 	}
 	return a.scanner.GetSessions(limit)
+}
+
+// RunDetection executes rule matching, App Footprint Detective, AI Model Manager, and Project Lifecycle detection.
+func (a *App) RunDetection(scanID string) (*analyzer.DetectionReport, error) {
+	if a.initErr != nil {
+		return nil, a.initErr
+	}
+	if a.analyzer == nil {
+		return nil, fmt.Errorf("analyzer service not initialized")
+	}
+	return a.analyzer.RunDetection(scanID)
+}
+
+// GetLatestDetection returns the most recent detection report if already run.
+func (a *App) GetLatestDetection() (*analyzer.DetectionReport, error) {
+	if a.initErr != nil {
+		return nil, a.initErr
+	}
+	if a.analyzer == nil {
+		return nil, fmt.Errorf("analyzer service not initialized")
+	}
+	return a.analyzer.GetLatestReport(), nil
+}
+
+// GetRuleCatalog returns all loaded detection rules and their enabled states.
+func (a *App) GetRuleCatalog() ([]analyzer.RuleSummary, error) {
+	if a.initErr != nil {
+		return nil, a.initErr
+	}
+	if a.analyzer == nil {
+		return nil, fmt.Errorf("analyzer service not initialized")
+	}
+	return a.analyzer.GetRuleCatalog(), nil
+}
+
+// SetRuleEnabled enables or disables an individual detection rule.
+func (a *App) SetRuleEnabled(ruleID string, enabled bool) error {
+	if a.initErr != nil {
+		return a.initErr
+	}
+	if a.analyzer == nil {
+		return fmt.Errorf("analyzer service not initialized")
+	}
+	return a.analyzer.SetRuleEnabled(ruleID, enabled)
 }

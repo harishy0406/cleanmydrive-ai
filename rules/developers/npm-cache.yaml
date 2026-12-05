@@ -1,0 +1,26 @@
+id: npm-cache
+version: "1.0.0"
+name: npm Package Cache
+app_name: Node.js / npm
+category: developer
+risk_tier: review
+os_targets:
+  - windows
+path_discovery:
+  method: environment
+  variable: LOCALAPPDATA
+  relative_path: ""
+target_patterns:
+  - npm-cache
+conditions:
+  target_is_directory: true
+cleanup:
+  method: quarantine
+  quarantine_supported: true
+description: Downloaded tarballs and metadata cached locally by npm.
+reason: npm retains downloaded package tarballs indefinitely across projects, often consuming several gigabytes.
+regenerable: true
+warnings:
+  - Future offline npm installs will require network access to re-fetch packages.
+recommended_procedure: Clean npm-cache or relocate npm cache to a secondary drive.
+enabled: true

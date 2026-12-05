@@ -14,8 +14,16 @@ export function GetConfig() {
   return window['go']['app']['App']['GetConfig']();
 }
 
+export function GetLatestDetection() {
+  return window['go']['app']['App']['GetLatestDetection']();
+}
+
 export function GetLatestScan(arg1) {
   return window['go']['app']['App']['GetLatestScan'](arg1);
+}
+
+export function GetRuleCatalog() {
+  return window['go']['app']['App']['GetRuleCatalog']();
 }
 
 export function GetScanChildren(arg1, arg2, arg3, arg4, arg5) {
@@ -36,6 +44,14 @@ export function GetUserDirectories() {
 
 export function ResetConfig() {
   return window['go']['app']['App']['ResetConfig']();
+}
+
+export function RunDetection(arg1) {
+  return window['go']['app']['App']['RunDetection'](arg1);
+}
+
+export function SetRuleEnabled(arg1, arg2) {
+  return window['go']['app']['App']['SetRuleEnabled'](arg1, arg2);
 }
 
 export function StartScan(arg1, arg2) {

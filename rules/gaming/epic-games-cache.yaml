@@ -1,0 +1,30 @@
+id: epic-games-webcache
+version: "1.0.0"
+name: Epic Games Launcher Web Cache
+app_name: Epic Games Launcher
+category: gaming
+risk_tier: review
+os_targets:
+  - windows
+path_discovery:
+  method: environment
+  variable: LOCALAPPDATA
+  relative_path: EpicGamesLauncher/Saved
+target_patterns:
+  - webcache
+  - webcache_*
+  - Logs
+conditions:
+  target_is_directory: true
+  process_names:
+    - EpicGamesLauncher.exe
+cleanup:
+  method: quarantine
+  quarantine_supported: true
+description: Embedded browser cache and diagnostic logs for Epic Games Launcher.
+reason: Storefront webcache and launcher logs accumulate without automatic bounds.
+regenerable: true
+warnings:
+  - Close Epic Games Launcher before cleaning.
+recommended_procedure: Close Epic Games Launcher and move webcache/Logs to Quarantine.
+enabled: true

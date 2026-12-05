@@ -1,0 +1,27 @@
+id: windows-crash-dumps
+version: "1.0.0"
+name: Windows User Crash Dumps
+app_name: Windows Error Reporting
+category: windows
+risk_tier: safe
+os_targets:
+  - windows
+path_discovery:
+  method: environment
+  variable: LOCALAPPDATA
+  relative_path: ""
+target_patterns:
+  - CrashDumps
+conditions:
+  target_is_directory: true
+cleanup:
+  method: quarantine
+  quarantine_supported: true
+  requires_elevation: false
+description: Application crash dump (.dmp) files generated when Windows programs crash.
+reason: Diagnostic dump files are large and no longer needed unless actively debugging a crash.
+regenerable: false
+warnings:
+  - Remove only if you do not need crash diagnostics for recent application failures.
+recommended_procedure: Quarantine or move old crash dumps to the Recycle Bin.
+enabled: true

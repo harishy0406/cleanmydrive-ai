@@ -1,0 +1,27 @@
+id: pip-uv-cache
+version: "1.0.0"
+name: Python pip & uv Cache
+app_name: Python (pip / uv)
+category: developer
+risk_tier: review
+os_targets:
+  - windows
+path_discovery:
+  method: environment
+  variable: LOCALAPPDATA
+  relative_path: ""
+target_patterns:
+  - pip/Cache
+  - uv/cache
+conditions:
+  target_is_directory: true
+cleanup:
+  method: quarantine
+  quarantine_supported: true
+description: Cached Python wheels and source archives stored by pip and uv.
+reason: Package managers keep wheels from older package versions indefinitely.
+regenerable: true
+warnings:
+  - Virtual environments remain intact; future installs may re-download wheels.
+recommended_procedure: Clean pip/uv cache directories when disk space is constrained.
+enabled: true

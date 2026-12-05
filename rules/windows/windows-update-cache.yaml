@@ -1,0 +1,28 @@
+id: windows-update-cache
+version: "1.0.0"
+name: Windows Update Download Cache
+app_name: Windows Update
+category: windows
+risk_tier: review
+os_targets:
+  - windows
+path_discovery:
+  method: environment
+  variable: SystemRoot
+  relative_path: SoftwareDistribution
+target_patterns:
+  - Download
+conditions:
+  target_is_directory: true
+cleanup:
+  method: specialized
+  quarantine_supported: false
+  specialized_action_id: windows_update_cleanup
+  requires_elevation: true
+description: Cached Windows Update installation packages downloaded by Windows Update.
+reason: Completed update packages often remain cached after installation.
+regenerable: true
+warnings:
+  - Requires administrator elevation and pausing the Windows Update service.
+recommended_procedure: Review and clean via the specialized Windows Update cleanup handler.
+enabled: true

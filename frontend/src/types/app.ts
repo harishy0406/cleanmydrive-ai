@@ -152,3 +152,112 @@ export interface ScanSummary {
   largest_files: LargeFileEntry[];
   extension_totals: ExtensionStat[];
 }
+
+export type RiskTier = 'safe' | 'review' | 'protected';
+
+export interface RuleMatch {
+  match_id: string;
+  rule_id: string;
+  rule_name: string;
+  app_name: string;
+  category: string;
+  risk_tier: RiskTier;
+  path: string;
+  size_bytes: number;
+  file_count: number;
+  last_modified: string;
+  cleanup_method: string;
+  quarantine_supported: boolean;
+  requires_elevation: boolean;
+  active_process_detected: boolean;
+  description: string;
+  reason: string;
+  regenerable: boolean;
+  warnings: string[];
+  recommended_procedure: string;
+}
+
+export interface AppComponent {
+  label: string;
+  path: string;
+  size_bytes: number;
+  kind: 'install' | 'profile' | 'extensions' | 'cache';
+  cleanable: boolean;
+  risk_tier: string;
+}
+
+export interface AppFootprint {
+  footprint_id: string;
+  scan_id: string;
+  app_id: string;
+  app_name: string;
+  install_path: string;
+  total_bytes: number;
+  cleanable_bytes: number;
+  components: AppComponent[];
+}
+
+export interface ModelAsset {
+  model_entry_id: string;
+  scan_id: string;
+  runtime: string;
+  model_name: string;
+  path: string;
+  size_bytes: number;
+  partial_hash: string;
+  last_accessed: string;
+  dependent_apps: string[];
+  is_duplicate: boolean;
+  duplicate_of: string;
+  risk_tier: string;
+}
+
+export interface AIInventoryReport {
+  assets: ModelAsset[];
+  total_bytes: number;
+  duplicate_bytes: number;
+  duplicate_count: number;
+}
+
+export interface ArtifactDir {
+  name: string;
+  path: string;
+  size_bytes: number;
+  kind: string;
+}
+
+export interface ProjectFinding {
+  project_id: string;
+  name: string;
+  path: string;
+  project_type: string;
+  has_git: boolean;
+  inactive_days: number;
+  last_source_edit: string;
+  total_artifact_size: number;
+  artifacts: ArtifactDir[];
+  stale: boolean;
+}
+
+export interface DetectionReport {
+  generated_at: string;
+  scan_id: string;
+  rule_matches: RuleMatch[];
+  app_footprints: AppFootprint[];
+  ai_models: AIInventoryReport;
+  projects: ProjectFinding[];
+  total_cleanable_bytes: number;
+  total_project_artifact_bytes: number;
+}
+
+export interface RuleSummary {
+  id: string;
+  version: string;
+  name: string;
+  app_name: string;
+  category: string;
+  risk_tier: RiskTier;
+  description: string;
+  regenerable: boolean;
+  enabled: boolean;
+}

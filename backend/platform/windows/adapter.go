@@ -12,6 +12,7 @@ import (
 
 	"cleanmydrive-ai/backend/platform"
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 // Adapter implements platform.OSAdapter using Win32 APIs.
@@ -215,4 +216,59 @@ func (a *Adapter) ListRunningProcesses() ([]platform.ProcessInfo, error) {
 		}
 	}
 	return procs, nil
+}
+
+// ListInstalledApps queries Windows Uninstall registry keys for installed applications.
+func (a *Adapter) ListInstalledApps() ([]platform.InstalledApp, error) {
+	type regRoot struct {
+		key  registry.Key
+		path string
+	}
+	roots := []regRoot{
+		{registry.LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall`},
+		{registry.LOCAL_MACHINE, `SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall`},
+		{registry.CURRENT_USER, `SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall`},
+	}
+
+	seen := make(map[string]bool)
+	var apps []platform.InstalledApp
+
+	for _, r := range roots {
+		k, err := registry.OpenKey(r.key, r.path, registry.READ)
+		if err != nil {
+			continue
+		}
+		subkeys, err := k.ReadSubKeyNames(-1)
+		_ = k.Close()
+		if err != nil {
+			continue
+		}
+
+		for _, sub := range subkeys {
+			sk, err := registry.OpenKey(r.key, r.path+`\`+sub, registry.READ)
+			if err != nil {
+				continue
+			}
+			name, _, _ := sk.GetStringValue("DisplayName")
+			publisher, _, _ := sk.GetStringValue("Publisher")
+			loc, _, _ := sk.GetStringValue("InstallLocation")
+			_ = sk.Close()
+
+			name = strings.TrimSpace(name)
+			if name == "" {
+				continue
+			}
+			key := strings.ToLower(name)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			apps = append(apps, platform.InstalledApp{
+				Name:            name,
+				Publisher:       strings.TrimSpace(publisher),
+				InstallLocation: strings.TrimSpace(loc),
+			})
+		}
+	}
+	return apps, nil
 }
