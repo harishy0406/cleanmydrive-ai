@@ -2,12 +2,16 @@ import {
   CancelScan,
   GetAppInfo,
   GetConfig,
+  GetLatestDetection,
   GetLatestScan,
+  GetRuleCatalog,
   GetScanChildren,
   GetScanHistory,
   GetStorageOverview,
   GetUserDirectories,
   ResetConfig,
+  RunDetection,
+  SetRuleEnabled,
   StartScan,
   UpdateConfig,
 } from '../../wailsjs/go/app/App';
@@ -16,7 +20,9 @@ import { EventsOn } from '../../wailsjs/runtime/runtime';
 import type {
   AppConfig,
   AppInfo,
+  DetectionReport,
   DirNode,
+  RuleSummary,
   ScanMode,
   ScanProgress,
   ScanSession,
@@ -162,5 +168,28 @@ export const backendService = {
   onScanError(cb: (err: { scan_id: string; error: string }) => void): () => void {
     if (!hasWailsRuntime()) return () => {};
     return EventsOn('scan:error', cb);
+  },
+
+  async runDetection(scanID = ''): Promise<DetectionReport | null> {
+    if (!hasWailsRuntime()) return null;
+    const res = await RunDetection(scanID);
+    return res ? (res as unknown as DetectionReport) : null;
+  },
+
+  async getLatestDetection(): Promise<DetectionReport | null> {
+    if (!hasWailsRuntime()) return null;
+    const res = await GetLatestDetection();
+    return res ? (res as unknown as DetectionReport) : null;
+  },
+
+  async getRuleCatalog(): Promise<RuleSummary[]> {
+    if (!hasWailsRuntime()) return [];
+    const res = await GetRuleCatalog();
+    return (res ?? []) as unknown as RuleSummary[];
+  },
+
+  async setRuleEnabled(ruleID: string, enabled: boolean): Promise<void> {
+    if (!hasWailsRuntime()) return;
+    return SetRuleEnabled(ruleID, enabled);
   },
 };

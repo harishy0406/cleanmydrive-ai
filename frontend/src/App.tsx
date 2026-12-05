@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Sidebar } from './components/layout/Sidebar';
 import { DashboardPage } from './pages/DashboardPage';
 import { StorageAnalyzerPage } from './pages/StorageAnalyzerPage';
+import { RecommendationsPage } from './pages/RecommendationsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { PlaceholderSectionPage } from './pages/PlaceholderSectionPage';
 import { backendService } from './services/backend';
@@ -116,19 +117,7 @@ export function App() {
           />
         );
       case 'recommendations':
-        return (
-          <PlaceholderSectionPage
-            title="Cleanup Recommendations"
-            subtitle="Rule-based bloat detection, App Footprints, Evidence Scores & What-If Simulator"
-            phase="Phases 3–4"
-            highlights={[
-              'YAML/JSON declarative rules across Windows, Browsers, Gaming, Creators, and Developers',
-              'App Footprint Detective grouping scattered app data into unified breakdowns',
-              'Deterministic 0–100 Cleanup Confidence & Evidence Score',
-              'What-If Storage Simulator to preview drive impact before cleaning',
-            ]}
-          />
-        );
+        return <RecommendationsPage />;
       case 'ask':
         return (
           <PlaceholderSectionPage
