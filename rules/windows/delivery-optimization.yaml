@@ -1,0 +1,28 @@
+id: windows-delivery-optimization
+version: "1.0.0"
+name: Delivery Optimization Cache
+app_name: Windows Delivery Optimization
+category: windows
+risk_tier: review
+os_targets:
+  - windows
+path_discovery:
+  method: environment
+  variable: SystemRoot
+  relative_path: SoftwareDistribution
+target_patterns:
+  - DeliveryOptimization
+conditions:
+  target_is_directory: true
+cleanup:
+  method: specialized
+  quarantine_supported: false
+  specialized_action_id: windows_update_cleanup
+  requires_elevation: true
+description: Peer-to-peer Windows Update and Microsoft Store delivery cache.
+reason: Windows caches downloaded update fragments here for sharing or resumable downloads.
+regenerable: true
+warnings:
+  - Requires elevation; Windows may re-download update fragments if needed.
+recommended_procedure: Clean using Windows Storage Sense or elevated cleanup handler.
+enabled: true

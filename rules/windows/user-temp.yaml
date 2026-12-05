@@ -1,0 +1,30 @@
+id: windows-user-temp
+version: "1.0.0"
+name: Windows User Temp Files
+app_name: Windows
+category: windows
+risk_tier: safe
+os_targets:
+  - windows
+path_discovery:
+  method: environment
+  variable: TEMP
+  relative_path: ""
+target_patterns:
+  - "*"
+exclude_patterns:
+  - CleanMyDriveAI
+conditions:
+  target_is_directory: false
+  min_age_days: 1
+cleanup:
+  method: recycle_bin
+  quarantine_supported: true
+  requires_elevation: false
+description: Temporary files created by Windows applications in the user's Temp folder.
+reason: Applications create temporary scratch files here and frequently leave them behind after closing.
+regenerable: true
+warnings:
+  - Files modified within the last 24 hours are automatically skipped.
+recommended_procedure: Move expired temporary files to the Recycle Bin.
+enabled: true

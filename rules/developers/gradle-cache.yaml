@@ -1,0 +1,26 @@
+id: gradle-cache
+version: "1.0.0"
+name: Gradle Build & Dependency Cache
+app_name: Gradle / Android Studio
+category: developer
+risk_tier: review
+os_targets:
+  - windows
+path_discovery:
+  method: environment
+  variable: USERPROFILE
+  relative_path: .gradle
+target_patterns:
+  - caches
+conditions:
+  target_is_directory: true
+cleanup:
+  method: quarantine
+  quarantine_supported: true
+description: Downloaded JARs, AARs, and Gradle daemon build caches.
+reason: Multiple Android/JVM SDK versions accumulate large unused dependency caches in ~/.gradle/caches.
+regenerable: true
+warnings:
+  - Gradle will re-download dependencies on the next build if offline mode is not used.
+recommended_procedure: Quarantine Gradle caches or relocate GRADLE_USER_HOME to a secondary drive.
+enabled: true
