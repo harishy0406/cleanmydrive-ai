@@ -9,6 +9,9 @@ vi.mock('../services/backend', () => ({
     getLatestDetection: vi.fn(),
     getRuleCatalog: vi.fn(),
     setRuleEnabled: vi.fn(),
+    simulateCleanup: vi.fn(),
+    buildCleanupPreview: vi.fn(),
+    executeCleanup: vi.fn(),
   },
 }));
 

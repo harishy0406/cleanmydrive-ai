@@ -261,3 +261,98 @@ export interface RuleSummary {
   regenerable: boolean;
   enabled: boolean;
 }
+
+export interface EvidenceReport {
+  score: number;
+  level: 'High' | 'Moderate' | 'Low' | string;
+  checks_passed: string[];
+  checks_failed: string[];
+  disclaimer: string;
+}
+
+export interface BlockedItem {
+  path: string;
+  rule_id: string;
+  reason: string;
+}
+
+export interface DriveSimulation {
+  drive_path: string;
+  volume_label: string;
+  total_capacity: number;
+  before_used: number;
+  before_free: number;
+  before_used_percent: number;
+  after_used: number;
+  after_free: number;
+  after_used_percent: number;
+  recovered_bytes: number;
+}
+
+export interface ImpactNote {
+  rule_id: string;
+  rule_name: string;
+  app_name: string;
+  size_bytes: number;
+  reversibility: string;
+  impact: string;
+  evidence_score: number;
+}
+
+export interface SimulationResult {
+  drives: DriveSimulation[];
+  estimated_recovered_bytes: number;
+  approved_count: number;
+  blocked_count: number;
+  blocked_bytes: number;
+  blocked_items: BlockedItem[];
+  impacts: ImpactNote[];
+}
+
+export interface PreviewItem {
+  match_id: string;
+  rule_id: string;
+  rule_name: string;
+  app_name: string;
+  path: string;
+  size_bytes: number;
+  method: string;
+  risk_tier: RiskTier;
+  evidence: EvidenceReport;
+  locked: boolean;
+  warnings: string[];
+}
+
+export interface CleanupPreview {
+  items: PreviewItem[];
+  blocked_items: BlockedItem[];
+  total_size_bytes: number;
+  approved_count: number;
+  blocked_count: number;
+  locked_count: number;
+}
+
+export interface HistoryRecord {
+  cleanup_id: string;
+  batch_id: string;
+  operation_type: string;
+  original_path: string;
+  quarantine_path: string;
+  target_size: number;
+  cleanup_status: string;
+  rule_id: string;
+  risk_tier: string;
+  error_message: string;
+  restored_at: string;
+  timestamp: string;
+  can_restore: boolean;
+}
+
+export interface ExecutionReport {
+  batch_id: string;
+  succeeded_count: number;
+  skipped_count: number;
+  failed_count: number;
+  reclaimed_bytes: number;
+  records: HistoryRecord[];
+}

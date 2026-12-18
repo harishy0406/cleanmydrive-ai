@@ -197,3 +197,23 @@ func (s *Service) GetLatestReport() *DetectionReport {
 	defer s.mu.RUnlock()
 	return s.latest
 }
+
+// GetMatchesByIDs resolves a list of match_ids against the latest detection report.
+func (s *Service) GetMatchesByIDs(matchIDs []string) []rules.RuleMatch {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.latest == nil {
+		return nil
+	}
+	wanted := make(map[string]bool, len(matchIDs))
+	for _, id := range matchIDs {
+		wanted[id] = true
+	}
+	var out []rules.RuleMatch
+	for _, m := range s.latest.RuleMatches {
+		if wanted[m.MatchID] {
+			out = append(out, m)
+		}
+	}
+	return out
+}

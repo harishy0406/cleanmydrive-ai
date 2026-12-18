@@ -187,6 +187,178 @@ export namespace app {
 
 }
 
+export namespace cleanup {
+	
+	export class PreviewItem {
+	    match_id: string;
+	    rule_id: string;
+	    rule_name: string;
+	    app_name: string;
+	    path: string;
+	    size_bytes: number;
+	    method: string;
+	    risk_tier: string;
+	    evidence: safety.EvidenceReport;
+	    locked: boolean;
+	    warnings: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new PreviewItem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.match_id = source["match_id"];
+	        this.rule_id = source["rule_id"];
+	        this.rule_name = source["rule_name"];
+	        this.app_name = source["app_name"];
+	        this.path = source["path"];
+	        this.size_bytes = source["size_bytes"];
+	        this.method = source["method"];
+	        this.risk_tier = source["risk_tier"];
+	        this.evidence = this.convertValues(source["evidence"], safety.EvidenceReport);
+	        this.locked = source["locked"];
+	        this.warnings = source["warnings"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class CleanupPreview {
+	    items: PreviewItem[];
+	    blocked_items: safety.BlockedItem[];
+	    total_size_bytes: number;
+	    approved_count: number;
+	    blocked_count: number;
+	    locked_count: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new CleanupPreview(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.items = this.convertValues(source["items"], PreviewItem);
+	        this.blocked_items = this.convertValues(source["blocked_items"], safety.BlockedItem);
+	        this.total_size_bytes = source["total_size_bytes"];
+	        this.approved_count = source["approved_count"];
+	        this.blocked_count = source["blocked_count"];
+	        this.locked_count = source["locked_count"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class HistoryRecord {
+	    cleanup_id: string;
+	    batch_id: string;
+	    operation_type: string;
+	    original_path: string;
+	    quarantine_path: string;
+	    target_size: number;
+	    cleanup_status: string;
+	    rule_id: string;
+	    risk_tier: string;
+	    error_message: string;
+	    restored_at: string;
+	    timestamp: string;
+	    can_restore: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new HistoryRecord(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.cleanup_id = source["cleanup_id"];
+	        this.batch_id = source["batch_id"];
+	        this.operation_type = source["operation_type"];
+	        this.original_path = source["original_path"];
+	        this.quarantine_path = source["quarantine_path"];
+	        this.target_size = source["target_size"];
+	        this.cleanup_status = source["cleanup_status"];
+	        this.rule_id = source["rule_id"];
+	        this.risk_tier = source["risk_tier"];
+	        this.error_message = source["error_message"];
+	        this.restored_at = source["restored_at"];
+	        this.timestamp = source["timestamp"];
+	        this.can_restore = source["can_restore"];
+	    }
+	}
+	export class ExecutionReport {
+	    batch_id: string;
+	    succeeded_count: number;
+	    skipped_count: number;
+	    failed_count: number;
+	    reclaimed_bytes: number;
+	    records: HistoryRecord[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ExecutionReport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.batch_id = source["batch_id"];
+	        this.succeeded_count = source["succeeded_count"];
+	        this.skipped_count = source["skipped_count"];
+	        this.failed_count = source["failed_count"];
+	        this.reclaimed_bytes = source["reclaimed_bytes"];
+	        this.records = this.convertValues(source["records"], HistoryRecord);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+
+}
+
 export namespace config {
 	
 	export class Config {
@@ -561,6 +733,47 @@ export namespace rules {
 
 }
 
+export namespace safety {
+	
+	export class BlockedItem {
+	    path: string;
+	    rule_id: string;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new BlockedItem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.rule_id = source["rule_id"];
+	        this.reason = source["reason"];
+	    }
+	}
+	export class EvidenceReport {
+	    score: number;
+	    level: string;
+	    checks_passed: string[];
+	    checks_failed: string[];
+	    disclaimer: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new EvidenceReport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.score = source["score"];
+	        this.level = source["level"];
+	        this.checks_passed = source["checks_passed"];
+	        this.checks_failed = source["checks_failed"];
+	        this.disclaimer = source["disclaimer"];
+	    }
+	}
+
+}
+
 export namespace scanner {
 	
 	export class DirNode {
@@ -701,6 +914,107 @@ export namespace scanner {
 	        this.top_folders = this.convertValues(source["top_folders"], DirNode);
 	        this.largest_files = this.convertValues(source["largest_files"], LargeFileEntry);
 	        this.extension_totals = this.convertValues(source["extension_totals"], ExtensionStat);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
+export namespace simulator {
+	
+	export class DriveSimulation {
+	    drive_path: string;
+	    volume_label: string;
+	    total_capacity: number;
+	    before_used: number;
+	    before_free: number;
+	    before_used_percent: number;
+	    after_used: number;
+	    after_free: number;
+	    after_used_percent: number;
+	    recovered_bytes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new DriveSimulation(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.drive_path = source["drive_path"];
+	        this.volume_label = source["volume_label"];
+	        this.total_capacity = source["total_capacity"];
+	        this.before_used = source["before_used"];
+	        this.before_free = source["before_free"];
+	        this.before_used_percent = source["before_used_percent"];
+	        this.after_used = source["after_used"];
+	        this.after_free = source["after_free"];
+	        this.after_used_percent = source["after_used_percent"];
+	        this.recovered_bytes = source["recovered_bytes"];
+	    }
+	}
+	export class ImpactNote {
+	    rule_id: string;
+	    rule_name: string;
+	    app_name: string;
+	    size_bytes: number;
+	    reversibility: string;
+	    impact: string;
+	    evidence_score: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ImpactNote(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.rule_id = source["rule_id"];
+	        this.rule_name = source["rule_name"];
+	        this.app_name = source["app_name"];
+	        this.size_bytes = source["size_bytes"];
+	        this.reversibility = source["reversibility"];
+	        this.impact = source["impact"];
+	        this.evidence_score = source["evidence_score"];
+	    }
+	}
+	export class SimulationResult {
+	    drives: DriveSimulation[];
+	    estimated_recovered_bytes: number;
+	    approved_count: number;
+	    blocked_count: number;
+	    blocked_bytes: number;
+	    blocked_items: safety.BlockedItem[];
+	    impacts: ImpactNote[];
+	
+	    static createFrom(source: any = {}) {
+	        return new SimulationResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.drives = this.convertValues(source["drives"], DriveSimulation);
+	        this.estimated_recovered_bytes = source["estimated_recovered_bytes"];
+	        this.approved_count = source["approved_count"];
+	        this.blocked_count = source["blocked_count"];
+	        this.blocked_bytes = source["blocked_bytes"];
+	        this.blocked_items = this.convertValues(source["blocked_items"], safety.BlockedItem);
+	        this.impacts = this.convertValues(source["impacts"], ImpactNote);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
