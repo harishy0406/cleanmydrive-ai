@@ -3,6 +3,7 @@ import { Sidebar } from './components/layout/Sidebar';
 import { DashboardPage } from './pages/DashboardPage';
 import { StorageAnalyzerPage } from './pages/StorageAnalyzerPage';
 import { RecommendationsPage } from './pages/RecommendationsPage';
+import { CleanupHistoryPage } from './pages/CleanupHistoryPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { PlaceholderSectionPage } from './pages/PlaceholderSectionPage';
 import { backendService } from './services/backend';
@@ -161,18 +162,7 @@ export function App() {
           />
         );
       case 'cleanup-history':
-        return (
-          <PlaceholderSectionPage
-            title="Cleanup History"
-            subtitle="Audit log of executed operations, skipped files, and Quarantine restoration"
-            phase="Phase 4"
-            highlights={[
-              'Complete audit trail of every cleanup batch with space reclaimed',
-              'Separate reporting for succeeded, locked/skipped, and failed items',
-              'One-click Quarantine restoration with original path validation',
-            ]}
-          />
-        );
+        return <CleanupHistoryPage />;
       case 'settings':
         return config ? (
           <SettingsPage

@@ -7,11 +7,14 @@ import {
   ChevronDown,
   ChevronRight,
   Cpu,
+  FlaskConical,
   GitBranch,
   RefreshCw,
   Shield,
   Sparkles,
   Square,
+  Trash2,
+  X,
 } from 'lucide-react';
 import {
   Badge,
@@ -23,9 +26,16 @@ import {
   CardTitle,
   Switch,
 } from '../components/ui/primitives';
-import { cn, formatBytes } from '../lib/format';
+import { cn, formatBytes, formatPercent } from '../lib/format';
 import { backendService } from '../services/backend';
-import type { DetectionReport, RuleMatch, RuleSummary } from '../types/app';
+import type {
+  CleanupPreview,
+  DetectionReport,
+  ExecutionReport,
+  RuleMatch,
+  RuleSummary,
+  SimulationResult,
+} from '../types/app';
 
 type RecTab = 'rules' | 'footprints' | 'projects' | 'aimodels' | 'catalog';
 
@@ -38,6 +48,11 @@ export const RecommendationsPage: React.FC = () => {
   const [selectedIDs, setSelectedIDs] = useState<Record<string, boolean>>({});
   const [expandedIDs, setExpandedIDs] = useState<Record<string, boolean>>({});
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [simResult, setSimResult] = useState<SimulationResult | null>(null);
+  const [simLoading, setSimLoading] = useState<boolean>(false);
+  const [preview, setPreview] = useState<CleanupPreview | null>(null);
+  const [executing, setExecuting] = useState<boolean>(false);
+  const [execReport, setExecReport] = useState<ExecutionReport | null>(null);
 
   const runAnalysis = useCallback(async () => {
     setLoading(true);
@@ -94,6 +109,53 @@ export const RecommendationsPage: React.FC = () => {
     0
   );
   const selectedCount = Object.values(selectedIDs).filter(Boolean).length;
+
+  const selectedIDList = Object.entries(selectedIDs)
+    .filter(([, v]) => v)
+    .map(([k]) => k);
+
+  const handleSimulate = async () => {
+    if (selectedIDList.length === 0) return;
+    setSimLoading(true);
+    setError(null);
+    try {
+      const res = await backendService.simulateCleanup(selectedIDList);
+      setSimResult(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSimLoading(false);
+    }
+  };
+
+  const handleOpenPreview = async () => {
+    if (selectedIDList.length === 0) return;
+    setError(null);
+    setExecReport(null);
+    try {
+      const p = await backendService.buildCleanupPreview(selectedIDList);
+      setPreview(p);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleExecuteCleanup = async () => {
+    if (selectedIDList.length === 0) return;
+    setExecuting(true);
+    setError(null);
+    try {
+      const rep = await backendService.executeCleanup(selectedIDList);
+      setExecReport(rep);
+      setPreview(null);
+      setSimResult(null);
+      await runAnalysis();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setExecuting(false);
+    }
+  };
 
   const toggleSelect = (id: string) => {
     setSelectedIDs((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -232,14 +294,89 @@ export const RecommendationsPage: React.FC = () => {
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-3 text-xs">
-              <span>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="mr-1">
                 Selected: <strong>{selectedCount}</strong> items (
                 <strong className="text-sky-600 dark:text-sky-400">{formatBytes(selectedBytes)}</strong>)
               </span>
-              <Badge variant="outline">Phase 4 Cleanup Ready</Badge>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={selectedCount === 0 || simLoading}
+                onClick={handleSimulate}
+              >
+                <FlaskConical className="h-3.5 w-3.5" />
+                {simLoading ? 'Simulating...' : 'Simulate What-If'}
+              </Button>
+              <Button
+                size="sm"
+                disabled={selectedCount === 0 || executing}
+                onClick={handleOpenPreview}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Preview & Clean
+              </Button>
             </div>
           </div>
+
+          {execReport && (
+            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-700 dark:text-emerald-300">
+              Cleanup batch <strong>{execReport.batch_id}</strong> completed: {execReport.succeeded_count}{' '}
+              succeeded ({formatBytes(execReport.reclaimed_bytes)} reclaimed), {execReport.skipped_count}{' '}
+              skipped, {execReport.failed_count} failed.
+            </div>
+          )}
+
+          {simResult && (
+            <Card className="border-sky-500/30 bg-sky-500/5">
+              <CardHeader className="pb-2">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-2 text-sm">
+                    <FlaskConical className="h-4 w-4 text-sky-500" />
+                    What-If Storage Simulation
+                  </CardTitle>
+                  <button
+                    type="button"
+                    onClick={() => setSimResult(null)}
+                    className="rounded p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    aria-label="Close simulation"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <CardDescription>
+                  Estimated recovery: <strong>{formatBytes(simResult.estimated_recovered_bytes)}</strong>{' '}
+                  across {simResult.approved_count} approved items
+                  {simResult.blocked_count > 0
+                    ? ` (${simResult.blocked_count} protected items blocked)`
+                    : ''}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3 text-xs">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {simResult.drives.map((d) => (
+                    <div
+                      key={d.drive_path}
+                      className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
+                    >
+                      <div className="flex items-center justify-between font-semibold">
+                        <span>
+                          {d.drive_path} {d.volume_label && `(${d.volume_label})`}
+                        </span>
+                        <span className="text-emerald-600 dark:text-emerald-400">
+                          +{formatBytes(d.recovered_bytes)} free
+                        </span>
+                      </div>
+                      <div className="mt-1.5 text-[11px] text-slate-500">
+                        Before: {formatPercent(d.before_used_percent)} used → After:{' '}
+                        <strong>{formatPercent(d.after_used_percent)}</strong> used
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           {filteredMatches.length === 0 ? (
             <Card>
@@ -533,6 +670,85 @@ export const RecommendationsPage: React.FC = () => {
               </CardContent>
             </Card>
           ))}
+        </div>
+      )}
+
+      {/* Mandatory Dry-Run Preview Modal (FR-009) */}
+      {preview && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Dry-Run Cleanup Preview"
+        >
+          <Card className="max-h-[85vh] w-full max-w-2xl overflow-hidden flex flex-col">
+            <CardHeader className="border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base">Dry-Run Cleanup Preview</CardTitle>
+                <button
+                  type="button"
+                  onClick={() => setPreview(null)}
+                  className="rounded p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  aria-label="Close preview"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <CardDescription>
+                {preview.approved_count} approved ({formatBytes(preview.total_size_bytes)}) •{' '}
+                {preview.locked_count} locked • {preview.blocked_count} protected blocked
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex-1 space-y-2.5 overflow-y-auto p-5 text-xs">
+              {preview.items.map((item) => (
+                <div
+                  key={item.match_id}
+                  className="rounded-lg border border-slate-200 p-3 dark:border-slate-800"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold">{item.rule_name}</span>
+                      <Badge variant={item.evidence.score >= 80 ? 'emerald' : 'amber'}>
+                        Evidence {item.evidence.score}/100 ({item.evidence.level})
+                      </Badge>
+                      <Badge variant="outline">{item.method}</Badge>
+                      {item.locked && <Badge variant="rose">Locked (Will Skip)</Badge>}
+                    </div>
+                    <span className="font-bold">{formatBytes(item.size_bytes)}</span>
+                  </div>
+                  <div className="mt-1 truncate font-mono text-[11px] text-slate-500">
+                    {item.path}
+                  </div>
+                </div>
+              ))}
+              {preview.blocked_items?.length > 0 && (
+                <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
+                  <div className="font-semibold text-amber-700 dark:text-amber-300">
+                    Protected Paths Automatically Blocked:
+                  </div>
+                  {preview.blocked_items.map((b) => (
+                    <div key={b.path} className="mt-1 truncate font-mono text-[11px]">
+                      {b.path} — {b.reason}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+            <div className="flex items-center justify-end gap-2 border-t border-slate-200 p-4 dark:border-slate-800">
+              <Button variant="secondary" size="sm" onClick={() => setPreview(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={executing || preview.approved_count === 0}
+                onClick={handleExecuteCleanup}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {executing ? 'Cleaning...' : 'Confirm & Execute Cleanup'}
+              </Button>
+            </div>
+          </Card>
         </div>
       )}
     </div>

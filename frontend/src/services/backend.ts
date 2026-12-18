@@ -1,6 +1,9 @@
 import {
+  BuildCleanupPreview,
   CancelScan,
+  ExecuteCleanup,
   GetAppInfo,
+  GetCleanupHistory,
   GetConfig,
   GetLatestDetection,
   GetLatestScan,
@@ -10,8 +13,10 @@ import {
   GetStorageOverview,
   GetUserDirectories,
   ResetConfig,
+  RestoreQuarantineItem,
   RunDetection,
   SetRuleEnabled,
+  SimulateCleanup,
   StartScan,
   UpdateConfig,
 } from '../../wailsjs/go/app/App';
@@ -20,13 +25,17 @@ import { EventsOn } from '../../wailsjs/runtime/runtime';
 import type {
   AppConfig,
   AppInfo,
+  CleanupPreview,
   DetectionReport,
   DirNode,
+  ExecutionReport,
+  HistoryRecord,
   RuleSummary,
   ScanMode,
   ScanProgress,
   ScanSession,
   ScanSummary,
+  SimulationResult,
   StorageOverview,
   UserDirectories,
 } from '../types/app';
@@ -191,5 +200,31 @@ export const backendService = {
   async setRuleEnabled(ruleID: string, enabled: boolean): Promise<void> {
     if (!hasWailsRuntime()) return;
     return SetRuleEnabled(ruleID, enabled);
+  },
+
+  async simulateCleanup(matchIDs: string[]): Promise<SimulationResult | null> {
+    if (!hasWailsRuntime()) return null;
+    return (await SimulateCleanup(matchIDs)) as unknown as SimulationResult;
+  },
+
+  async buildCleanupPreview(matchIDs: string[]): Promise<CleanupPreview | null> {
+    if (!hasWailsRuntime()) return null;
+    return (await BuildCleanupPreview(matchIDs)) as unknown as CleanupPreview;
+  },
+
+  async executeCleanup(matchIDs: string[]): Promise<ExecutionReport | null> {
+    if (!hasWailsRuntime()) return null;
+    return (await ExecuteCleanup(matchIDs)) as unknown as ExecutionReport;
+  },
+
+  async getCleanupHistory(limit = 50): Promise<HistoryRecord[]> {
+    if (!hasWailsRuntime()) return [];
+    const res = await GetCleanupHistory(limit);
+    return (res ?? []) as unknown as HistoryRecord[];
+  },
+
+  async restoreQuarantineItem(cleanupID: string): Promise<void> {
+    if (!hasWailsRuntime()) return;
+    return RestoreQuarantineItem(cleanupID);
   },
 };
