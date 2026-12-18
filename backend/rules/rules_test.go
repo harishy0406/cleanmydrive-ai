@@ -23,6 +23,7 @@ func (s *stubOS) GetUserDirectories() (platform.UserDirectories, error) { return
 func (s *stubOS) IsReparsePoint(string) (bool, error)                  { return false, nil }
 func (s *stubOS) ListRunningProcesses() ([]platform.ProcessInfo, error) { return s.procs, nil }
 func (s *stubOS) ListInstalledApps() ([]platform.InstalledApp, error)  { return nil, nil }
+func (s *stubOS) MoveToRecycleBin(string) error                      { return nil }
 
 func TestEmbeddedRulesAllLoadAndValidate(t *testing.T) {
 	loaded, err := LoadFromFS(rulespack.EmbeddedRules)

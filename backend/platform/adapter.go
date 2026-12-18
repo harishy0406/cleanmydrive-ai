@@ -52,4 +52,5 @@ type OSAdapter interface {
 	IsReparsePoint(path string) (bool, error)
 	ListRunningProcesses() ([]ProcessInfo, error)
 	ListInstalledApps() ([]InstalledApp, error)
+	MoveToRecycleBin(path string) error
 }

@@ -272,3 +272,53 @@ func (a *Adapter) ListInstalledApps() ([]platform.InstalledApp, error) {
 	}
 	return apps, nil
 }
+
+var (
+	modShell32          = windows.NewLazySystemDLL("shell32.dll")
+	procSHFileOperation = modShell32.NewProc("SHFileOperationW")
+)
+
+type shFileOpStructW struct {
+	hwnd                  uintptr
+	wFunc                 uint32
+	pFrom                 *uint16
+	pTo                   *uint16
+	fFlags                uint16
+	fAnyOperationsAborted int32
+	hNameMappings         uintptr
+	lpszProgressTitle     *uint16
+}
+
+// MoveToRecycleBin sends a file or directory to the Windows Recycle Bin via SHFileOperationW.
+func (a *Adapter) MoveToRecycleBin(targetPath string) error {
+	const (
+		foDelete         = 0x0003
+		fofSilent        = 0x0004
+		fofNoConfirmation = 0x0010
+		fofAllowUndo     = 0x0040
+		fofNoErrorUI     = 0x0400
+	)
+
+	cleaned := filepath.Clean(targetPath)
+	utf16Path, err := windows.UTF16FromString(cleaned)
+	if err != nil {
+		return fmt.Errorf("encode path: %w", err)
+	}
+	// SHFileOperation requires double-null termination.
+	doubleNull := append(utf16Path, 0)
+
+	op := shFileOpStructW{
+		wFunc:  foDelete,
+		pFrom:  &doubleNull[0],
+		fFlags: fofAllowUndo | fofNoConfirmation | fofSilent | fofNoErrorUI,
+	}
+
+	ret, _, callErr := procSHFileOperation.Call(uintptr(unsafe.Pointer(&op)))
+	if ret != 0 {
+		return fmt.Errorf("SHFileOperationW failed (code %d): %v", ret, callErr)
+	}
+	if op.fAnyOperationsAborted != 0 {
+		return fmt.Errorf("recycle bin operation was aborted")
+	}
+	return nil
+}
