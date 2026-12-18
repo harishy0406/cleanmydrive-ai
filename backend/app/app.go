@@ -8,17 +8,21 @@ import (
 	"runtime"
 
 	"cleanmydrive-ai/backend/analyzer"
+	"cleanmydrive-ai/backend/cleanup"
 	"cleanmydrive-ai/backend/config"
 	"cleanmydrive-ai/backend/database"
 	"cleanmydrive-ai/backend/discovery"
 	"cleanmydrive-ai/backend/logger"
 	"cleanmydrive-ai/backend/platform"
 	winplatform "cleanmydrive-ai/backend/platform/windows"
+	"cleanmydrive-ai/backend/quarantine"
+	"cleanmydrive-ai/backend/safety"
 	"cleanmydrive-ai/backend/scanner"
+	"cleanmydrive-ai/backend/simulator"
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-const AppVersion = "0.3.0-phase3"
+const AppVersion = "0.4.0-phase4"
 
 // AppInfo exposes diagnostics and runtime metadata to the frontend.
 type AppInfo struct {
@@ -45,6 +49,10 @@ type App struct {
 	discovery  *discovery.Service
 	scanner    *scanner.Service
 	analyzer   *analyzer.Service
+	safety     *safety.Engine
+	simulator  *simulator.Simulator
+	quarantine *quarantine.Manager
+	cleanup    *cleanup.Executor
 	initErr    error
 }
 
@@ -114,6 +122,20 @@ func (a *App) Startup(ctx context.Context) {
 		a.analyzer = analyzerSvc
 	}
 
+	a.safety = safety.NewEngine(a.osAdapter, a.cfg)
+	a.simulator = simulator.NewSimulator(a.osAdapter, a.safety)
+
+	qDir := filepath.Join(dataDir, "Quarantine")
+	qMgr, err := quarantine.NewManager(qDir, a.cfg.Get().QuarantineRetentionDays)
+	if err != nil {
+		a.log.Slog().Error("failed to initialize quarantine manager", "error", err)
+	} else {
+		a.quarantine = qMgr
+		_, _ = qMgr.PurgeExpired()
+	}
+
+	a.cleanup = cleanup.NewExecutor(a.osAdapter, a.db, a.cfg, a.safety, a.quarantine, a.log.Slog())
+
 	a.log.Slog().Info("CleanMyDrive AI started", "version", AppVersion, "data_dir", dataDir)
 }
 
@@ -138,7 +160,7 @@ func (a *App) GetAppInfo() AppInfo {
 	info := AppInfo{
 		Name:       "CleanMyDrive AI",
 		Version:    AppVersion,
-		Phase:      "Phase 3: Bloat Detection & Intelligence",
+		Phase:      "Phase 4: Safety Engine, Simulator & Cleanup",
 		OS:         runtime.GOOS,
 		Arch:       runtime.GOARCH,
 		AppDataDir: a.appDataDir,
@@ -315,4 +337,62 @@ func (a *App) SetRuleEnabled(ruleID string, enabled bool) error {
 		return fmt.Errorf("analyzer service not initialized")
 	}
 	return a.analyzer.SetRuleEnabled(ruleID, enabled)
+}
+
+// SimulateCleanup runs the deterministic What-If Storage Simulator for selected match IDs.
+func (a *App) SimulateCleanup(matchIDs []string) (simulator.SimulationResult, error) {
+	if a.initErr != nil {
+		return simulator.SimulationResult{}, a.initErr
+	}
+	if a.analyzer == nil || a.simulator == nil {
+		return simulator.SimulationResult{}, fmt.Errorf("simulator not initialized")
+	}
+	candidates := a.analyzer.GetMatchesByIDs(matchIDs)
+	return a.simulator.Simulate(candidates)
+}
+
+// BuildCleanupPreview generates a mandatory Dry-Run Preview with Safety filtering and Evidence Scores.
+func (a *App) BuildCleanupPreview(matchIDs []string) (cleanup.CleanupPreview, error) {
+	if a.initErr != nil {
+		return cleanup.CleanupPreview{}, a.initErr
+	}
+	if a.analyzer == nil || a.cleanup == nil {
+		return cleanup.CleanupPreview{}, fmt.Errorf("cleanup executor not initialized")
+	}
+	candidates := a.analyzer.GetMatchesByIDs(matchIDs)
+	return a.cleanup.BuildPreview(candidates)
+}
+
+// ExecuteCleanup performs approved Recycle Bin / Quarantine cleanup and logs audit records.
+func (a *App) ExecuteCleanup(matchIDs []string) (cleanup.ExecutionReport, error) {
+	if a.initErr != nil {
+		return cleanup.ExecutionReport{}, a.initErr
+	}
+	if a.analyzer == nil || a.cleanup == nil {
+		return cleanup.ExecutionReport{}, fmt.Errorf("cleanup executor not initialized")
+	}
+	candidates := a.analyzer.GetMatchesByIDs(matchIDs)
+	return a.cleanup.Execute(candidates)
+}
+
+// GetCleanupHistory returns recent cleanup audit log entries.
+func (a *App) GetCleanupHistory(limit int) ([]cleanup.HistoryRecord, error) {
+	if a.initErr != nil {
+		return nil, a.initErr
+	}
+	if a.cleanup == nil {
+		return nil, fmt.Errorf("cleanup executor not initialized")
+	}
+	return a.cleanup.GetHistory(limit)
+}
+
+// RestoreQuarantineItem restores a quarantined item back to its original path.
+func (a *App) RestoreQuarantineItem(cleanupID string) error {
+	if a.initErr != nil {
+		return a.initErr
+	}
+	if a.cleanup == nil {
+		return fmt.Errorf("cleanup executor not initialized")
+	}
+	return a.cleanup.RestoreQuarantined(cleanupID)
 }
