@@ -7,17 +7,32 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
+	"sort"
 	"time"
 )
 
+var safeCleanupIDRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_\-]{0,63}$`)
+
 // Manifest records metadata required to safely restore a quarantined item.
 type Manifest struct {
-	CleanupID    string `json:"cleanup_id"`
-	OriginalPath string `json:"original_path"`
-	StoredPath   string `json:"stored_path"`
-	SizeBytes    int64  `json:"size_bytes"`
+	CleanupID     string `json:"cleanup_id"`
+	OriginalPath  string `json:"original_path"`
+	StoredPath    string `json:"stored_path"`
+	SizeBytes     int64  `json:"size_bytes"`
 	QuarantinedAt string `json:"quarantined_at"`
-	ExpiresAt    string `json:"expires_at"`
+	ExpiresAt     string `json:"expires_at"`
+	IsExpired     bool   `json:"is_expired"`
+}
+
+// VaultSummary exposes Quarantine storage usage and active manifests to the UI.
+type VaultSummary struct {
+	VaultDir     string     `json:"vault_dir"`
+	Items        []Manifest `json:"items"`
+	ItemCount    int        `json:"item_count"`
+	TotalBytes   int64      `json:"total_bytes"`
+	MaxBytes     int64      `json:"max_bytes"`
+	ExpiredCount int        `json:"expired_count"`
 }
 
 // Manager isolates cleaned files in a recoverable local quarantine vault.
@@ -34,12 +49,15 @@ func NewManager(baseDir string, retentionDays int) (*Manager, error) {
 	if err := os.MkdirAll(baseDir, 0o755); err != nil {
 		return nil, fmt.Errorf("create quarantine dir: %w", err)
 	}
-	return &Manager{baseDir: baseDir, retentionDays: retentionDays}, nil
+	return &Manager{baseDir: filepath.Clean(baseDir), retentionDays: retentionDays}, nil
 }
 
-// Quarantine moves targetPath into <baseDir>/<cleanupID>/payload and writes manifest.json.
+// Quarantine moves targetPath into <baseDir>/<cleanupID>/<leaf> and writes manifest.json.
 func (m *Manager) Quarantine(cleanupID, targetPath string, sizeBytes int64) (Manifest, error) {
-	itemDir := filepath.Join(m.baseDir, cleanupID)
+	itemDir, err := m.slotDir(cleanupID)
+	if err != nil {
+		return Manifest{}, err
+	}
 	if err := os.MkdirAll(itemDir, 0o755); err != nil {
 		return Manifest{}, fmt.Errorf("create quarantine slot: %w", err)
 	}
@@ -75,7 +93,10 @@ func (m *Manager) Quarantine(cleanupID, targetPath string, sizeBytes int64) (Man
 
 // Restore validates the original destination and moves the quarantined item back.
 func (m *Manager) Restore(cleanupID string) (Manifest, error) {
-	itemDir := filepath.Join(m.baseDir, cleanupID)
+	itemDir, err := m.slotDir(cleanupID)
+	if err != nil {
+		return Manifest{}, err
+	}
 	manifestBytes, err := os.ReadFile(filepath.Join(itemDir, "manifest.json"))
 	if err != nil {
 		return Manifest{}, fmt.Errorf("read quarantine manifest: %w", err)
@@ -107,17 +128,29 @@ func (m *Manager) Restore(cleanupID string) (Manifest, error) {
 	return manifest, nil
 }
 
-// PurgeExpired removes quarantine entries whose retention period has elapsed.
-func (m *Manager) PurgeExpired() (int, error) {
+// DeleteItem permanently removes a single quarantined entry after ID validation.
+func (m *Manager) DeleteItem(cleanupID string) error {
+	itemDir, err := m.slotDir(cleanupID)
+	if err != nil {
+		return err
+	}
+	if _, err := os.Lstat(itemDir); err != nil {
+		return fmt.Errorf("quarantine item %s not found: %w", cleanupID, err)
+	}
+	return os.RemoveAll(itemDir)
+}
+
+// ListItems enumerates all valid manifests currently stored in the vault (newest first).
+func (m *Manager) ListItems() ([]Manifest, error) {
 	entries, err := os.ReadDir(m.baseDir)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 
 	now := time.Now().UTC()
-	purged := 0
+	var items []Manifest
 	for _, e := range entries {
-		if !e.IsDir() {
+		if !e.IsDir() || !safeCleanupIDRe.MatchString(e.Name()) {
 			continue
 		}
 		itemDir := filepath.Join(m.baseDir, e.Name())
@@ -129,14 +162,96 @@ func (m *Manager) PurgeExpired() (int, error) {
 		if err := json.Unmarshal(data, &man); err != nil {
 			continue
 		}
-		exp, err := time.Parse(time.RFC3339, man.ExpiresAt)
-		if err != nil || now.After(exp) {
-			if err := os.RemoveAll(itemDir); err == nil {
-				purged++
-			}
+		if exp, err := time.Parse(time.RFC3339, man.ExpiresAt); err == nil {
+			man.IsExpired = now.After(exp)
+		}
+		items = append(items, man)
+	}
+
+	sort.Slice(items, func(i, j int) bool {
+		return items[i].QuarantinedAt > items[j].QuarantinedAt
+	})
+	return items, nil
+}
+
+// GetVaultSummary returns active items, total size, quota limit, and expired count.
+func (m *Manager) GetVaultSummary(maxGB int) (VaultSummary, error) {
+	if maxGB <= 0 {
+		maxGB = 10
+	}
+	items, err := m.ListItems()
+	if err != nil {
+		return VaultSummary{}, err
+	}
+	var total int64
+	expired := 0
+	for _, item := range items {
+		total += item.SizeBytes
+		if item.IsExpired {
+			expired++
+		}
+	}
+	return VaultSummary{
+		VaultDir:     m.baseDir,
+		Items:        items,
+		ItemCount:    len(items),
+		TotalBytes:   total,
+		MaxBytes:     int64(maxGB) * 1024 * 1024 * 1024,
+		ExpiredCount: expired,
+	}, nil
+}
+
+// PurgeExpired removes quarantine entries whose retention period has elapsed.
+func (m *Manager) PurgeExpired() (int, error) {
+	items, err := m.ListItems()
+	if err != nil {
+		return 0, err
+	}
+	purged := 0
+	for _, item := range items {
+		if !item.IsExpired {
+			continue
+		}
+		if err := m.DeleteItem(item.CleanupID); err == nil {
+			purged++
 		}
 	}
 	return purged, nil
+}
+
+// PurgeOverCapacity removes oldest quarantined items until total size fits under maxBytes.
+func (m *Manager) PurgeOverCapacity(maxBytes int64) (int, error) {
+	if maxBytes <= 0 {
+		return 0, nil
+	}
+	items, err := m.ListItems()
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	for _, it := range items {
+		total += it.SizeBytes
+	}
+	if total <= maxBytes {
+		return 0, nil
+	}
+
+	// ListItems is sorted newest-first, so walk backwards to evict oldest first.
+	purged := 0
+	for i := len(items) - 1; i >= 0 && total > maxBytes; i-- {
+		if err := m.DeleteItem(items[i].CleanupID); err == nil {
+			total -= items[i].SizeBytes
+			purged++
+		}
+	}
+	return purged, nil
+}
+
+func (m *Manager) slotDir(cleanupID string) (string, error) {
+	if !safeCleanupIDRe.MatchString(cleanupID) {
+		return "", fmt.Errorf("invalid cleanup_id %q", cleanupID)
+	}
+	return filepath.Join(m.baseDir, cleanupID), nil
 }
 
 // movePath renames when on the same volume, or falls back to copy+delete across drives.
