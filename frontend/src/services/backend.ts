@@ -1,26 +1,35 @@
 import {
   BuildCleanupPreview,
+  BuildProjectCleanupPreview,
   CancelScan,
+  DeleteQuarantineItem,
   ExecuteCleanup,
+  ExecuteProjectCleanup,
   GetAppInfo,
   GetCleanupHistory,
+  GetCleanupHistoryFiltered,
   GetConfig,
+  GetEvidenceForMatch,
   GetLatestDetection,
   GetLatestScan,
+  GetQuarantineVault,
   GetRuleCatalog,
   GetScanChildren,
   GetScanHistory,
   GetStorageOverview,
   GetUserDirectories,
+  PurgeQuarantineExpired,
+  RecordCleanupRejection,
   ResetConfig,
   RestoreQuarantineItem,
   RunDetection,
   SetRuleEnabled,
   SimulateCleanup,
+  SimulateScenario,
   StartScan,
   UpdateConfig,
 } from '../../wailsjs/go/app/App';
-import { config as wailsConfig } from '../../wailsjs/go/models';
+import { app as wailsApp, config as wailsConfig } from '../../wailsjs/go/models';
 import { EventsOn } from '../../wailsjs/runtime/runtime';
 import type {
   AppConfig,
@@ -28,13 +37,16 @@ import type {
   CleanupPreview,
   DetectionReport,
   DirNode,
+  EvidenceReport,
   ExecutionReport,
   HistoryRecord,
+  QuarantineVaultSummary,
   RuleSummary,
   ScanMode,
   ScanProgress,
   ScanSession,
   ScanSummary,
+  ScenarioParams,
   SimulationResult,
   StorageOverview,
   UserDirectories,
@@ -64,8 +76,8 @@ export const backendService = {
     if (!hasWailsRuntime()) {
       return {
         name: 'CleanMyDrive AI',
-        version: '0.2.0-phase2',
-        phase: 'Phase 2: Intelligent Storage Scanner',
+        version: '0.4.0-phase4',
+        phase: 'Phase 4: Safety Engine, Simulator & Cleanup',
         os: 'windows',
         arch: 'amd64',
         app_data_dir: '%LOCALAPPDATA%\\CleanMyDriveAI',
@@ -207,6 +219,17 @@ export const backendService = {
     return (await SimulateCleanup(matchIDs)) as unknown as SimulationResult;
   },
 
+  async simulateScenario(params: ScenarioParams): Promise<SimulationResult | null> {
+    if (!hasWailsRuntime()) return null;
+    const payload = wailsApp.ScenarioParams.createFrom(params);
+    return (await SimulateScenario(payload)) as unknown as SimulationResult;
+  },
+
+  async getEvidenceForMatch(matchID: string): Promise<EvidenceReport | null> {
+    if (!hasWailsRuntime()) return null;
+    return (await GetEvidenceForMatch(matchID)) as unknown as EvidenceReport;
+  },
+
   async buildCleanupPreview(matchIDs: string[]): Promise<CleanupPreview | null> {
     if (!hasWailsRuntime()) return null;
     return (await BuildCleanupPreview(matchIDs)) as unknown as CleanupPreview;
@@ -217,14 +240,54 @@ export const backendService = {
     return (await ExecuteCleanup(matchIDs)) as unknown as ExecutionReport;
   },
 
+  async buildProjectCleanupPreview(projectIDs: string[]): Promise<CleanupPreview | null> {
+    if (!hasWailsRuntime()) return null;
+    return (await BuildProjectCleanupPreview(projectIDs)) as unknown as CleanupPreview;
+  },
+
+  async executeProjectCleanup(projectIDs: string[]): Promise<ExecutionReport | null> {
+    if (!hasWailsRuntime()) return null;
+    return (await ExecuteProjectCleanup(projectIDs)) as unknown as ExecutionReport;
+  },
+
+  async recordCleanupRejection(matchIDs: string[], reason: string): Promise<void> {
+    if (!hasWailsRuntime()) return;
+    return RecordCleanupRejection(matchIDs, reason);
+  },
+
   async getCleanupHistory(limit = 50): Promise<HistoryRecord[]> {
     if (!hasWailsRuntime()) return [];
     const res = await GetCleanupHistory(limit);
     return (res ?? []) as unknown as HistoryRecord[];
   },
 
+  async getCleanupHistoryFiltered(
+    limit = 100,
+    statusFilter = '',
+    search = ''
+  ): Promise<HistoryRecord[]> {
+    if (!hasWailsRuntime()) return [];
+    const res = await GetCleanupHistoryFiltered(limit, statusFilter, search);
+    return (res ?? []) as unknown as HistoryRecord[];
+  },
+
   async restoreQuarantineItem(cleanupID: string): Promise<void> {
     if (!hasWailsRuntime()) return;
     return RestoreQuarantineItem(cleanupID);
+  },
+
+  async getQuarantineVault(): Promise<QuarantineVaultSummary | null> {
+    if (!hasWailsRuntime()) return null;
+    return (await GetQuarantineVault()) as unknown as QuarantineVaultSummary;
+  },
+
+  async deleteQuarantineItem(cleanupID: string): Promise<void> {
+    if (!hasWailsRuntime()) return;
+    return DeleteQuarantineItem(cleanupID);
+  },
+
+  async purgeQuarantineExpired(): Promise<number> {
+    if (!hasWailsRuntime()) return 0;
+    return PurgeQuarantineExpired();
   },
 };
