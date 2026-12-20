@@ -1,8 +1,10 @@
 package safety
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 
 	"cleanmydrive-ai/backend/rules"
 )
@@ -16,10 +18,15 @@ type EvidenceReport struct {
 	Disclaimer   string   `json:"disclaimer"`
 }
 
-const evidenceDisclaimer = "Deterministic evidence score based on verified rule metadata, lock checks, and path validation—not a blanket guarantee."
+const evidenceDisclaimer = "Deterministic evidence score based on verified rule metadata, lock checks, age, and path validation—not a blanket guarantee."
 
 // ComputeEvidenceScore evaluates deterministic signals for a RuleMatch and returns a 0-100 score.
 func ComputeEvidenceScore(match rules.RuleMatch, hasFileLock bool) EvidenceReport {
+	return ComputeEvidenceScoreAt(match, hasFileLock, time.Now())
+}
+
+// ComputeEvidenceScoreAt allows deterministic testing against a fixed clock reference.
+func ComputeEvidenceScoreAt(match rules.RuleMatch, hasFileLock bool, now time.Time) EvidenceReport {
 	score := 0
 	var passed, failed []string
 
@@ -61,6 +68,18 @@ func ComputeEvidenceScore(match rules.RuleMatch, hasFileLock bool) EvidenceRepor
 		failed = append(failed, "Target path or size metadata incomplete")
 	}
 
+	// Deduct if target was modified within the last 24 hours (may still be actively used).
+	if match.LastModified != "" {
+		if modTime, err := time.Parse(time.RFC3339, match.LastModified); err == nil {
+			if now.Sub(modTime) < 24*time.Hour && now.Sub(modTime) >= 0 {
+				score -= 10
+				failed = append(failed, "Modified within the last 24 hours")
+			} else {
+				passed = append(passed, "Not modified within the last 24 hours")
+			}
+		}
+	}
+
 	if score < 0 {
 		score = 0
 	}
@@ -84,7 +103,8 @@ func ComputeEvidenceScore(match rules.RuleMatch, hasFileLock bool) EvidenceRepor
 	}
 }
 
-// HasActiveFileLock performs a quick non-destructive write-open check on sample files in target.
+// HasActiveFileLock performs a quick non-destructive write-open check across up to 20 sample files
+// up to two directory levels deep.
 func HasActiveFileLock(targetPath string) bool {
 	info, err := os.Lstat(targetPath)
 	if err != nil {
@@ -94,30 +114,51 @@ func HasActiveFileLock(targetPath string) bool {
 		return isFileLocked(targetPath)
 	}
 
-	entries, err := os.ReadDir(targetPath)
-	if err != nil {
-		return true
-	}
+	baseDepth := pathDepth(targetPath)
 	checked := 0
-	for _, e := range entries {
-		if e.IsDir() {
-			continue
+	locked := false
+	_ = filepath.WalkDir(targetPath, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			locked = true
+			return filepath.SkipAll
 		}
-		if isFileLocked(filepath.Join(targetPath, e.Name())) {
-			return true
+		if d.IsDir() {
+			if pathDepth(p)-baseDepth >= 2 {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.Type()&os.ModeSymlink != 0 {
+			return nil
+		}
+		if isFileLocked(p) {
+			locked = true
+			return filepath.SkipAll
 		}
 		checked++
-		if checked >= 10 {
-			break
+		if checked >= 20 {
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return locked
+}
+
+func pathDepth(p string) int {
+	cleaned := filepath.Clean(p)
+	count := 0
+	for _, r := range cleaned {
+		if r == filepath.Separator {
+			count++
 		}
 	}
-	return false
+	return count
 }
 
 func isFileLocked(filePath string) bool {
 	f, err := os.OpenFile(filePath, os.O_RDWR, 0)
 	if err != nil {
-		return os.IsPermission(err) || err != nil
+		return true
 	}
 	_ = f.Close()
 	return false
