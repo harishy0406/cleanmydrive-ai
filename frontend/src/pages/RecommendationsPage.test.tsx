@@ -10,15 +10,20 @@ vi.mock('../services/backend', () => ({
     getRuleCatalog: vi.fn(),
     setRuleEnabled: vi.fn(),
     simulateCleanup: vi.fn(),
+    simulateScenario: vi.fn(),
+    getEvidenceForMatch: vi.fn(),
     buildCleanupPreview: vi.fn(),
     executeCleanup: vi.fn(),
+    buildProjectCleanupPreview: vi.fn(),
+    executeProjectCleanup: vi.fn(),
+    recordCleanupRejection: vi.fn(),
   },
 }));
 
 describe('RecommendationsPage', () => {
   beforeEach(() => {
     vi.mocked(backendService.getLatestDetection).mockResolvedValue({
-      generated_at: '2026-12-05T14:00:00Z',
+      generated_at: '2026-12-20T14:00:00Z',
       scan_id: 'scan_1',
       total_cleanable_bytes: 2 * 1024 ** 3,
       total_project_artifact_bytes: 500 * 1024 ** 2,
@@ -33,7 +38,7 @@ describe('RecommendationsPage', () => {
           path: 'C:\\Users\\Test\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Cache',
           size_bytes: 2 * 1024 ** 3,
           file_count: 1500,
-          last_modified: '2026-12-05T13:00:00Z',
+          last_modified: '2026-12-10T13:00:00Z',
           cleanup_method: 'quarantine',
           quarantine_supported: true,
           requires_elevation: false,
@@ -75,13 +80,26 @@ describe('RecommendationsPage', () => {
       },
     });
     vi.mocked(backendService.getRuleCatalog).mockResolvedValue([]);
+    vi.mocked(backendService.getEvidenceForMatch).mockResolvedValue({
+      score: 100,
+      level: 'High',
+      checks_passed: ['Matched verified bundled detection rule', 'No active file locks detected'],
+      checks_failed: [],
+      disclaimer: 'Deterministic evidence score.',
+    });
   });
 
-  it('renders rule recommendations and switches to App Footprints tab', async () => {
+  it('renders recommendations, expands Evidence Checklist, and switches to App Footprints', async () => {
     render(<RecommendationsPage />);
 
     await waitFor(() => {
       expect(screen.getByText('Google Chrome Cache')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Details for Google Chrome Cache/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Deterministic Evidence Assessment')).toBeInTheDocument();
+      expect(screen.getByText('100/100 (High)')).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'App Footprints' }));
