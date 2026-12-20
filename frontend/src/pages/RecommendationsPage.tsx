@@ -31,6 +31,7 @@ import { backendService } from '../services/backend';
 import type {
   CleanupPreview,
   DetectionReport,
+  EvidenceReport,
   ExecutionReport,
   RuleMatch,
   RuleSummary,
@@ -51,8 +52,11 @@ export const RecommendationsPage: React.FC = () => {
   const [simResult, setSimResult] = useState<SimulationResult | null>(null);
   const [simLoading, setSimLoading] = useState<boolean>(false);
   const [preview, setPreview] = useState<CleanupPreview | null>(null);
+  const [previewMode, setPreviewMode] = useState<'rules' | 'projects'>('rules');
+  const [previewProjectIDs, setPreviewProjectIDs] = useState<string[]>([]);
   const [executing, setExecuting] = useState<boolean>(false);
   const [execReport, setExecReport] = useState<ExecutionReport | null>(null);
+  const [evidenceMap, setEvidenceMap] = useState<Record<string, EvidenceReport>>({});
 
   const runAnalysis = useCallback(async () => {
     setLoading(true);
@@ -114,12 +118,36 @@ export const RecommendationsPage: React.FC = () => {
     .filter(([, v]) => v)
     .map(([k]) => k);
 
-  const handleSimulate = async () => {
-    if (selectedIDList.length === 0) return;
+  const handleSimulate = async (preset: 'selected' | 'high_confidence' | 'with_projects' = 'selected') => {
     setSimLoading(true);
     setError(null);
     try {
-      const res = await backendService.simulateCleanup(selectedIDList);
+      const staleProjectIDs =
+        preset === 'with_projects'
+          ? (report?.projects ?? []).filter((p) => p.stale).map((p) => p.project_id)
+          : [];
+      const matchIDs =
+        preset === 'high_confidence'
+          ? (report?.rule_matches ?? []).map((m) => m.match_id)
+          : selectedIDList;
+
+      if (matchIDs.length === 0 && staleProjectIDs.length === 0) {
+        setSimLoading(false);
+        return;
+      }
+
+      const res = await backendService.simulateScenario({
+        scenario_label:
+          preset === 'high_confidence'
+            ? 'High-Confidence Only (≥80)'
+            : preset === 'with_projects'
+            ? 'Selected + Stale Project Artifacts'
+            : 'Selected Items',
+        min_evidence_score: preset === 'high_confidence' ? 80 : 0,
+        match_ids: matchIDs,
+        project_ids: staleProjectIDs,
+        relocations: [],
+      });
       setSimResult(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -134,18 +162,46 @@ export const RecommendationsPage: React.FC = () => {
     setExecReport(null);
     try {
       const p = await backendService.buildCleanupPreview(selectedIDList);
+      setPreviewMode('rules');
+      setPreviewProjectIDs([]);
       setPreview(p);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
   };
 
+  const handleOpenProjectPreview = async (projectID: string) => {
+    setError(null);
+    setExecReport(null);
+    try {
+      const p = await backendService.buildProjectCleanupPreview([projectID]);
+      setPreviewMode('projects');
+      setPreviewProjectIDs([projectID]);
+      setPreview(p);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleDismissPreview = async () => {
+    if (previewMode === 'rules' && selectedIDList.length > 0) {
+      try {
+        await backendService.recordCleanupRejection(selectedIDList, 'user dismissed dry-run preview');
+      } catch {
+        // Non-fatal memory log failure
+      }
+    }
+    setPreview(null);
+  };
+
   const handleExecuteCleanup = async () => {
-    if (selectedIDList.length === 0) return;
     setExecuting(true);
     setError(null);
     try {
-      const rep = await backendService.executeCleanup(selectedIDList);
+      const rep =
+        previewMode === 'projects'
+          ? await backendService.executeProjectCleanup(previewProjectIDs)
+          : await backendService.executeCleanup(selectedIDList);
       setExecReport(rep);
       setPreview(null);
       setSimResult(null);
@@ -162,7 +218,20 @@ export const RecommendationsPage: React.FC = () => {
   };
 
   const toggleExpand = (id: string) => {
-    setExpandedIDs((prev) => ({ ...prev, [id]: !prev[id] }));
+    setExpandedIDs((prev) => {
+      const nextOpen = !prev[id];
+      if (nextOpen && !evidenceMap[id]) {
+        void backendService
+          .getEvidenceForMatch(id)
+          .then((ev) => {
+            if (ev) {
+              setEvidenceMap((cur) => ({ ...cur, [id]: ev }));
+            }
+          })
+          .catch(() => {});
+      }
+      return { ...prev, [id]: nextOpen };
+    });
   };
 
   const handleToggleRule = async (rule: RuleSummary, nextEnabled: boolean) => {
@@ -302,8 +371,8 @@ export const RecommendationsPage: React.FC = () => {
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={selectedCount === 0 || simLoading}
-                onClick={handleSimulate}
+                disabled={matches.length === 0 || simLoading}
+                onClick={() => handleSimulate('selected')}
               >
                 <FlaskConical className="h-3.5 w-3.5" />
                 {simLoading ? 'Simulating...' : 'Simulate What-If'}
@@ -333,7 +402,7 @@ export const RecommendationsPage: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <CardTitle className="flex items-center gap-2 text-sm">
                     <FlaskConical className="h-4 w-4 text-sky-500" />
-                    What-If Storage Simulation
+                    What-If Storage Simulation — {simResult.scenario_label}
                   </CardTitle>
                   <button
                     type="button"
@@ -351,8 +420,30 @@ export const RecommendationsPage: React.FC = () => {
                     ? ` (${simResult.blocked_count} protected items blocked)`
                     : ''}
                 </CardDescription>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button size="sm" variant="secondary" onClick={() => handleSimulate('selected')}>
+                    Selected Items
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={() => handleSimulate('high_confidence')}>
+                    High-Confidence (≥80)
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={() => handleSimulate('with_projects')}>
+                    Include Stale Projects
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent className="space-y-3 text-xs">
+                <div className="flex flex-wrap gap-2">
+                  <Badge variant="emerald">
+                    Safe: {simResult.risk_breakdown.safe_count} ({formatBytes(simResult.risk_breakdown.safe_bytes)})
+                  </Badge>
+                  <Badge variant="amber">
+                    Review: {simResult.risk_breakdown.review_count} ({formatBytes(simResult.risk_breakdown.review_bytes)})
+                  </Badge>
+                  <Badge variant="rose">
+                    Blocked Protected: {simResult.risk_breakdown.protected_count} ({formatBytes(simResult.risk_breakdown.protected_bytes)})
+                  </Badge>
+                </div>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   {simResult.drives.map((d) => (
                     <div
@@ -366,6 +457,20 @@ export const RecommendationsPage: React.FC = () => {
                         <span className="text-emerald-600 dark:text-emerald-400">
                           +{formatBytes(d.recovered_bytes)} free
                         </span>
+                      </div>
+                      <div className="mt-2 space-y-1">
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                          <div
+                            className="h-full rounded-full bg-slate-400"
+                            style={{ width: `${Math.min(100, d.before_used_percent)}%` }}
+                          />
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                          <div
+                            className="h-full rounded-full bg-emerald-500"
+                            style={{ width: `${Math.min(100, d.after_used_percent)}%` }}
+                          />
+                        </div>
                       </div>
                       <div className="mt-1.5 text-[11px] text-slate-500">
                         Before: {formatPercent(d.before_used_percent)} used → After:{' '}
@@ -471,6 +576,37 @@ export const RecommendationsPage: React.FC = () => {
                               ))}
                             </div>
                           )}
+                          {evidenceMap[m.match_id] && (
+                            <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-950/50">
+                              <div className="mb-1 flex items-center justify-between">
+                                <span className="font-semibold">Deterministic Evidence Assessment</span>
+                                <Badge
+                                  variant={
+                                    evidenceMap[m.match_id].score >= 80
+                                      ? 'emerald'
+                                      : evidenceMap[m.match_id].score >= 50
+                                      ? 'amber'
+                                      : 'rose'
+                                  }
+                                >
+                                  {evidenceMap[m.match_id].score}/100 ({evidenceMap[m.match_id].level})
+                                </Badge>
+                              </div>
+                              {evidenceMap[m.match_id].checks_passed?.map((c) => (
+                                <div key={c} className="text-emerald-600 dark:text-emerald-400">
+                                  ✓ {c}
+                                </div>
+                              ))}
+                              {evidenceMap[m.match_id].checks_failed?.map((c) => (
+                                <div key={c} className="text-amber-600 dark:text-amber-400">
+                                  ! {c}
+                                </div>
+                              ))}
+                              <div className="mt-1 text-[10px] text-slate-500">
+                                {evidenceMap[m.match_id].disclaimer}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       )}
                     </CardContent>
@@ -570,12 +706,22 @@ export const RecommendationsPage: React.FC = () => {
                     <div className="text-[11px] text-slate-500">regenerable artifacts</div>
                   </div>
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {proj.artifacts.map((a) => (
-                    <Badge key={a.path} variant="default">
-                      {a.name}: {formatBytes(a.size_bytes)}
-                    </Badge>
-                  ))}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    {proj.artifacts.map((a) => (
+                      <Badge key={a.path} variant="default">
+                        {a.name}: {formatBytes(a.size_bytes)}
+                      </Badge>
+                    ))}
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => handleOpenProjectPreview(proj.project_id)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Preview & Prune Artifacts
+                  </Button>
                 </div>
               </CardContent>
             </Card>
@@ -735,7 +881,7 @@ export const RecommendationsPage: React.FC = () => {
               )}
             </CardContent>
             <div className="flex items-center justify-end gap-2 border-t border-slate-200 p-4 dark:border-slate-800">
-              <Button variant="secondary" size="sm" onClick={() => setPreview(null)}>
+              <Button variant="secondary" size="sm" onClick={handleDismissPreview}>
                 Cancel
               </Button>
               <Button

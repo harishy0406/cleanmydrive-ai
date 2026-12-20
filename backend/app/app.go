@@ -132,9 +132,12 @@ func (a *App) Startup(ctx context.Context) {
 	} else {
 		a.quarantine = qMgr
 		_, _ = qMgr.PurgeExpired()
+		maxBytes := int64(a.cfg.Get().QuarantineMaxGB) * 1024 * 1024 * 1024
+		_, _ = qMgr.PurgeOverCapacity(maxBytes)
 	}
 
 	a.cleanup = cleanup.NewExecutor(a.osAdapter, a.db, a.cfg, a.safety, a.quarantine, a.log.Slog())
+	_, _ = a.cleanup.RecoverInterrupted()
 
 	a.log.Slog().Info("CleanMyDrive AI started", "version", AppVersion, "data_dir", dataDir)
 }
@@ -395,4 +398,128 @@ func (a *App) RestoreQuarantineItem(cleanupID string) error {
 		return fmt.Errorf("cleanup executor not initialized")
 	}
 	return a.cleanup.RestoreQuarantined(cleanupID)
+}
+
+// ScenarioParams lets the UI specify a full What-If simulation scenario.
+type ScenarioParams struct {
+	ScenarioLabel    string                       `json:"scenario_label"`
+	MinEvidenceScore int                          `json:"min_evidence_score"`
+	MatchIDs         []string                     `json:"match_ids"`
+	ProjectIDs       []string                     `json:"project_ids"`
+	Relocations      []simulator.RelocationAction `json:"relocations"`
+}
+
+// SimulateScenario runs a multi-action What-If simulation across rules, projects, and relocations.
+func (a *App) SimulateScenario(params ScenarioParams) (simulator.SimulationResult, error) {
+	if a.initErr != nil {
+		return simulator.SimulationResult{}, a.initErr
+	}
+	if a.analyzer == nil || a.simulator == nil {
+		return simulator.SimulationResult{}, fmt.Errorf("simulator not initialized")
+	}
+	req := simulator.SimulationRequest{
+		ScenarioLabel:    params.ScenarioLabel,
+		MinEvidenceScore: params.MinEvidenceScore,
+		RuleMatches:      a.analyzer.GetMatchesByIDs(params.MatchIDs),
+		Projects:         a.analyzer.GetProjectsByIDs(params.ProjectIDs),
+		Relocations:      params.Relocations,
+	}
+	return a.simulator.SimulateScenario(req)
+}
+
+// GetEvidenceForMatch computes a live deterministic EvidenceReport for a single recommendation.
+func (a *App) GetEvidenceForMatch(matchID string) (safety.EvidenceReport, error) {
+	if a.initErr != nil {
+		return safety.EvidenceReport{}, a.initErr
+	}
+	if a.analyzer == nil {
+		return safety.EvidenceReport{}, fmt.Errorf("analyzer not initialized")
+	}
+	matches := a.analyzer.GetMatchesByIDs([]string{matchID})
+	if len(matches) == 0 {
+		return safety.EvidenceReport{}, fmt.Errorf("match %q not found", matchID)
+	}
+	locked := safety.HasActiveFileLock(matches[0].Path)
+	return safety.ComputeEvidenceScore(matches[0], locked), nil
+}
+
+// GetCleanupHistoryFiltered returns filtered cleanup audit records.
+func (a *App) GetCleanupHistoryFiltered(limit int, statusFilter string, search string) ([]cleanup.HistoryRecord, error) {
+	if a.initErr != nil {
+		return nil, a.initErr
+	}
+	if a.cleanup == nil {
+		return nil, fmt.Errorf("cleanup executor not initialized")
+	}
+	return a.cleanup.GetHistoryFiltered(limit, statusFilter, search)
+}
+
+// GetQuarantineVault returns the active quarantine manifests and quota summary.
+func (a *App) GetQuarantineVault() (quarantine.VaultSummary, error) {
+	if a.initErr != nil {
+		return quarantine.VaultSummary{}, a.initErr
+	}
+	if a.quarantine == nil {
+		return quarantine.VaultSummary{}, fmt.Errorf("quarantine manager not initialized")
+	}
+	maxGB := 10
+	if a.cfg != nil {
+		maxGB = a.cfg.Get().QuarantineMaxGB
+	}
+	return a.quarantine.GetVaultSummary(maxGB)
+}
+
+// DeleteQuarantineItem permanently removes a quarantined item and clears its restore link.
+func (a *App) DeleteQuarantineItem(cleanupID string) error {
+	if a.initErr != nil {
+		return a.initErr
+	}
+	if a.cleanup == nil {
+		return fmt.Errorf("cleanup executor not initialized")
+	}
+	return a.cleanup.DeleteQuarantined(cleanupID)
+}
+
+// PurgeQuarantineExpired deletes all expired quarantine entries immediately.
+func (a *App) PurgeQuarantineExpired() (int, error) {
+	if a.initErr != nil {
+		return 0, a.initErr
+	}
+	if a.quarantine == nil {
+		return 0, fmt.Errorf("quarantine manager not initialized")
+	}
+	return a.quarantine.PurgeExpired()
+}
+
+// RecordCleanupRejection records dismissed/cancelled suggestions in Personal Storage Memory.
+func (a *App) RecordCleanupRejection(matchIDs []string, reason string) error {
+	if a.initErr != nil {
+		return a.initErr
+	}
+	if a.analyzer == nil || a.cleanup == nil {
+		return fmt.Errorf("cleanup service not initialized")
+	}
+	return a.cleanup.RecordUserRejection(a.analyzer.GetMatchesByIDs(matchIDs), reason)
+}
+
+// BuildProjectCleanupPreview validates regenerable project artifacts for dry-run preview.
+func (a *App) BuildProjectCleanupPreview(projectIDs []string) (cleanup.CleanupPreview, error) {
+	if a.initErr != nil {
+		return cleanup.CleanupPreview{}, a.initErr
+	}
+	if a.analyzer == nil || a.cleanup == nil {
+		return cleanup.CleanupPreview{}, fmt.Errorf("cleanup executor not initialized")
+	}
+	return a.cleanup.BuildProjectPreview(a.analyzer.GetProjectsByIDs(projectIDs)), nil
+}
+
+// ExecuteProjectCleanup safely quarantines validated regenerable project artifacts.
+func (a *App) ExecuteProjectCleanup(projectIDs []string) (cleanup.ExecutionReport, error) {
+	if a.initErr != nil {
+		return cleanup.ExecutionReport{}, a.initErr
+	}
+	if a.analyzer == nil || a.cleanup == nil {
+		return cleanup.ExecutionReport{}, fmt.Errorf("cleanup executor not initialized")
+	}
+	return a.cleanup.ExecuteProjectArtifacts(a.analyzer.GetProjectsByIDs(projectIDs))
 }

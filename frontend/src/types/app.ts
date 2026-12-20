@@ -287,9 +287,20 @@ export interface DriveSimulation {
   after_free: number;
   after_used_percent: number;
   recovered_bytes: number;
+  added_bytes: number;
+}
+
+export interface RiskBreakdown {
+  safe_count: number;
+  safe_bytes: number;
+  review_count: number;
+  review_bytes: number;
+  protected_count: number;
+  protected_bytes: number;
 }
 
 export interface ImpactNote {
+  action_type: string;
   rule_id: string;
   rule_name: string;
   app_name: string;
@@ -299,14 +310,51 @@ export interface ImpactNote {
   evidence_score: number;
 }
 
+export interface RelocationAction {
+  label: string;
+  source_path: string;
+  dest_drive: string;
+  size_bytes: number;
+}
+
+export interface ScenarioParams {
+  scenario_label: string;
+  min_evidence_score: number;
+  match_ids: string[];
+  project_ids: string[];
+  relocations: RelocationAction[];
+}
+
 export interface SimulationResult {
+  scenario_label: string;
   drives: DriveSimulation[];
   estimated_recovered_bytes: number;
+  shifted_bytes: number;
   approved_count: number;
   blocked_count: number;
   blocked_bytes: number;
   blocked_items: BlockedItem[];
+  risk_breakdown: RiskBreakdown;
   impacts: ImpactNote[];
+}
+
+export interface QuarantineManifest {
+  cleanup_id: string;
+  original_path: string;
+  stored_path: string;
+  size_bytes: number;
+  quarantined_at: string;
+  expires_at: string;
+  is_expired: boolean;
+}
+
+export interface QuarantineVaultSummary {
+  vault_dir: string;
+  items: QuarantineManifest[];
+  item_count: number;
+  total_bytes: number;
+  max_bytes: number;
+  expired_count: number;
 }
 
 export interface PreviewItem {
