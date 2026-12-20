@@ -3,6 +3,7 @@ import { Sidebar } from './components/layout/Sidebar';
 import { DashboardPage } from './pages/DashboardPage';
 import { StorageAnalyzerPage } from './pages/StorageAnalyzerPage';
 import { RecommendationsPage } from './pages/RecommendationsPage';
+import { AskMyStoragePage } from './pages/AskMyStoragePage';
 import { CleanupHistoryPage } from './pages/CleanupHistoryPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { PlaceholderSectionPage } from './pages/PlaceholderSectionPage';
@@ -120,19 +121,7 @@ export function App() {
       case 'recommendations':
         return <RecommendationsPage />;
       case 'ask':
-        return (
-          <PlaceholderSectionPage
-            title="Ask My Storage"
-            subtitle="Local LLM storage intelligence powered by llama.cpp and Personal Storage Memory"
-            phase="Phase 5"
-            highlights={[
-              '100% local GGUF inference via llama-server with zero file content uploads',
-              'Answers grounded in real scan results, Space Leaks, and What-If Simulations',
-              'Unknown folder investigation with explicit confidence and uncertainty reporting',
-              'Personal Storage Memory recalling recurring storage culprits and past outcomes',
-            ]}
-          />
-        );
+        return <AskMyStoragePage />;
       case 'history':
         return (
           <PlaceholderSectionPage

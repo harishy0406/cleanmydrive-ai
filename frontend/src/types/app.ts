@@ -357,6 +357,89 @@ export interface QuarantineVaultSummary {
   expired_count: number;
 }
 
+export interface AIRuntimeStatus {
+  state: 'stopped' | 'starting' | 'ready' | 'unavailable' | string;
+  binary_path: string;
+  binary_found: boolean;
+  active_model_id: string;
+  endpoint: string;
+  installed_models_count: number;
+  message: string;
+}
+
+export interface AIModelSpec {
+  id: string;
+  name: string;
+  family: string;
+  file_name: string;
+  size_label: string;
+  size_bytes: number;
+  ram_required_gb: number;
+  quantization: string;
+  license: string;
+  download_url: string;
+  sha256: string;
+  description: string;
+  installed: boolean;
+  local_path: string;
+}
+
+export interface AIConversation {
+  conversation_id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AIMessage {
+  message_id: string;
+  conversation_id: string;
+  role: 'user' | 'assistant' | string;
+  content: string;
+  referenced_paths: string[];
+  created_at: string;
+}
+
+export interface AIAssistantReply {
+  conversation_id: string;
+  message: AIMessage;
+  mode: 'local_llm' | 'deterministic_offline' | string;
+  verified_paths: string[];
+  ungrounded_paths: string[];
+}
+
+export interface UnknownFolderInvestigation {
+  path: string;
+  probable_purpose: string;
+  confidence: 'high' | 'medium' | 'low' | 'insufficient_information' | string;
+  investigation_steps: string[];
+  safety_note: string;
+  mode: string;
+}
+
+export interface StorageMemoryEvent {
+  event_id: string;
+  event_type: string;
+  target_path: string;
+  category: string;
+  app_name: string;
+  outcome: string;
+  bytes_affected: number;
+  notes: string;
+  created_at: string;
+}
+
+export interface StorageMemorySummary {
+  window_days: number;
+  total_events: number;
+  total_reclaimed_bytes: number;
+  total_rejected_count: number;
+  top_recurring_apps: { app_name: string; cleanup_count: number; reclaimed_bytes: number }[];
+  rejected_targets: { path: string; count: number }[];
+  frequent_lock_failures: { path: string; count: number }[];
+  recent_events: StorageMemoryEvent[];
+}
+
 export interface PreviewItem {
   match_id: string;
   rule_id: string;
