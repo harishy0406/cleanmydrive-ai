@@ -37,6 +37,16 @@ vi.mock('./services/backend', () => ({
     getQuarantineVault: vi.fn(),
     deleteQuarantineItem: vi.fn(),
     purgeQuarantineExpired: vi.fn(),
+    getAIStatus: vi.fn(),
+    getAIModelCatalog: vi.fn().mockResolvedValue([]),
+    deleteAIModel: vi.fn(),
+    askMyStorage: vi.fn(),
+    investigateFolder: vi.fn(),
+    listAIConversations: vi.fn().mockResolvedValue([]),
+    getAIConversationMessages: vi.fn().mockResolvedValue([]),
+    clearAIConversations: vi.fn(),
+    getStorageMemory: vi.fn().mockResolvedValue(null),
+    resetStorageMemory: vi.fn(),
   },
 }));
 
