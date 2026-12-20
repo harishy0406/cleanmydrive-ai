@@ -1,10 +1,16 @@
 import {
+  AskMyStorage,
   BuildCleanupPreview,
   BuildProjectCleanupPreview,
   CancelScan,
+  ClearAIConversations,
+  DeleteAIModel,
   DeleteQuarantineItem,
   ExecuteCleanup,
   ExecuteProjectCleanup,
+  GetAIConversationMessages,
+  GetAIModelCatalog,
+  GetAIStatus,
   GetAppInfo,
   GetCleanupHistory,
   GetCleanupHistoryFiltered,
@@ -16,11 +22,15 @@ import {
   GetRuleCatalog,
   GetScanChildren,
   GetScanHistory,
+  GetStorageMemory,
   GetStorageOverview,
   GetUserDirectories,
+  InvestigateFolder,
+  ListAIConversations,
   PurgeQuarantineExpired,
   RecordCleanupRejection,
   ResetConfig,
+  ResetStorageMemory,
   RestoreQuarantineItem,
   RunDetection,
   SetRuleEnabled,
@@ -32,6 +42,11 @@ import {
 import { app as wailsApp, config as wailsConfig } from '../../wailsjs/go/models';
 import { EventsOn } from '../../wailsjs/runtime/runtime';
 import type {
+  AIAssistantReply,
+  AIConversation,
+  AIMessage,
+  AIModelSpec,
+  AIRuntimeStatus,
   AppConfig,
   AppInfo,
   CleanupPreview,
@@ -48,7 +63,9 @@ import type {
   ScanSummary,
   ScenarioParams,
   SimulationResult,
+  StorageMemorySummary,
   StorageOverview,
+  UnknownFolderInvestigation,
   UserDirectories,
 } from '../types/app';
 
@@ -76,8 +93,8 @@ export const backendService = {
     if (!hasWailsRuntime()) {
       return {
         name: 'CleanMyDrive AI',
-        version: '0.4.0-phase4',
-        phase: 'Phase 4: Safety Engine, Simulator & Cleanup',
+        version: '0.5.0-phase5',
+        phase: 'Phase 5: Local AI & Ask My Storage',
         os: 'windows',
         arch: 'amd64',
         app_data_dir: '%LOCALAPPDATA%\\CleanMyDriveAI',
@@ -289,5 +306,75 @@ export const backendService = {
   async purgeQuarantineExpired(): Promise<number> {
     if (!hasWailsRuntime()) return 0;
     return PurgeQuarantineExpired();
+  },
+
+  async getAIStatus(): Promise<AIRuntimeStatus> {
+    if (!hasWailsRuntime()) {
+      return {
+        state: 'unavailable',
+        binary_path: '',
+        binary_found: false,
+        active_model_id: '',
+        endpoint: '',
+        installed_models_count: 0,
+        message: 'Using grounded deterministic offline mode.',
+      };
+    }
+    return (await GetAIStatus()) as unknown as AIRuntimeStatus;
+  },
+
+  async getAIModelCatalog(): Promise<AIModelSpec[]> {
+    if (!hasWailsRuntime()) return [];
+    return ((await GetAIModelCatalog()) ?? []) as unknown as AIModelSpec[];
+  },
+
+  async deleteAIModel(modelID: string): Promise<void> {
+    if (!hasWailsRuntime()) return;
+    return DeleteAIModel(modelID);
+  },
+
+  async askMyStorage(conversationID: string, question: string): Promise<AIAssistantReply | null> {
+    if (!hasWailsRuntime()) return null;
+    return (await AskMyStorage(conversationID, question)) as unknown as AIAssistantReply;
+  },
+
+  async investigateFolder(
+    folderPath: string,
+    sizeBytes = 0,
+    fileCount = 0,
+    extensions: Record<string, number> = {}
+  ): Promise<UnknownFolderInvestigation | null> {
+    if (!hasWailsRuntime()) return null;
+    return (await InvestigateFolder(
+      folderPath,
+      sizeBytes,
+      fileCount,
+      extensions
+    )) as unknown as UnknownFolderInvestigation;
+  },
+
+  async listAIConversations(): Promise<AIConversation[]> {
+    if (!hasWailsRuntime()) return [];
+    return ((await ListAIConversations()) ?? []) as unknown as AIConversation[];
+  },
+
+  async getAIConversationMessages(conversationID: string): Promise<AIMessage[]> {
+    if (!hasWailsRuntime()) return [];
+    return ((await GetAIConversationMessages(conversationID)) ?? []) as unknown as AIMessage[];
+  },
+
+  async clearAIConversations(): Promise<void> {
+    if (!hasWailsRuntime()) return;
+    return ClearAIConversations();
+  },
+
+  async getStorageMemory(windowDays = 30): Promise<StorageMemorySummary | null> {
+    if (!hasWailsRuntime()) return null;
+    return (await GetStorageMemory(windowDays)) as unknown as StorageMemorySummary;
+  },
+
+  async resetStorageMemory(): Promise<void> {
+    if (!hasWailsRuntime()) return;
+    return ResetStorageMemory();
   },
 };

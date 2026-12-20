@@ -1,3 +1,171 @@
+export namespace ai {
+	
+	export class Message {
+	    message_id: string;
+	    conversation_id: string;
+	    role: string;
+	    content: string;
+	    referenced_paths: string[];
+	    created_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Message(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.message_id = source["message_id"];
+	        this.conversation_id = source["conversation_id"];
+	        this.role = source["role"];
+	        this.content = source["content"];
+	        this.referenced_paths = source["referenced_paths"];
+	        this.created_at = source["created_at"];
+	    }
+	}
+	export class AssistantReply {
+	    conversation_id: string;
+	    message: Message;
+	    mode: string;
+	    verified_paths: string[];
+	    ungrounded_paths: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new AssistantReply(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.conversation_id = source["conversation_id"];
+	        this.message = this.convertValues(source["message"], Message);
+	        this.mode = source["mode"];
+	        this.verified_paths = source["verified_paths"];
+	        this.ungrounded_paths = source["ungrounded_paths"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class Conversation {
+	    conversation_id: string;
+	    title: string;
+	    created_at: string;
+	    updated_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Conversation(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.conversation_id = source["conversation_id"];
+	        this.title = source["title"];
+	        this.created_at = source["created_at"];
+	        this.updated_at = source["updated_at"];
+	    }
+	}
+	
+	export class ModelSpec {
+	    id: string;
+	    name: string;
+	    family: string;
+	    file_name: string;
+	    size_label: string;
+	    size_bytes: number;
+	    ram_required_gb: number;
+	    quantization: string;
+	    license: string;
+	    download_url: string;
+	    sha256: string;
+	    description: string;
+	    installed: boolean;
+	    local_path: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ModelSpec(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.family = source["family"];
+	        this.file_name = source["file_name"];
+	        this.size_label = source["size_label"];
+	        this.size_bytes = source["size_bytes"];
+	        this.ram_required_gb = source["ram_required_gb"];
+	        this.quantization = source["quantization"];
+	        this.license = source["license"];
+	        this.download_url = source["download_url"];
+	        this.sha256 = source["sha256"];
+	        this.description = source["description"];
+	        this.installed = source["installed"];
+	        this.local_path = source["local_path"];
+	    }
+	}
+	export class RuntimeStatus {
+	    state: string;
+	    binary_path: string;
+	    binary_found: boolean;
+	    active_model_id: string;
+	    endpoint: string;
+	    installed_models_count: number;
+	    message: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RuntimeStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.state = source["state"];
+	        this.binary_path = source["binary_path"];
+	        this.binary_found = source["binary_found"];
+	        this.active_model_id = source["active_model_id"];
+	        this.endpoint = source["endpoint"];
+	        this.installed_models_count = source["installed_models_count"];
+	        this.message = source["message"];
+	    }
+	}
+	export class UnknownFolderInvestigation {
+	    path: string;
+	    probable_purpose: string;
+	    confidence: string;
+	    investigation_steps: string[];
+	    safety_note: string;
+	    mode: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new UnknownFolderInvestigation(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.probable_purpose = source["probable_purpose"];
+	        this.confidence = source["confidence"];
+	        this.investigation_steps = source["investigation_steps"];
+	        this.safety_note = source["safety_note"];
+	        this.mode = source["mode"];
+	    }
+	}
+
+}
+
 export namespace aimodels {
 	
 	export class ModelAsset {
@@ -533,6 +701,113 @@ export namespace footprints {
 	        this.total_bytes = source["total_bytes"];
 	        this.cleanable_bytes = source["cleanable_bytes"];
 	        this.components = this.convertValues(source["components"], AppComponent);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
+export namespace memory {
+	
+	export class AppMemoryStat {
+	    app_name: string;
+	    cleanup_count: number;
+	    reclaimed_bytes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new AppMemoryStat(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.app_name = source["app_name"];
+	        this.cleanup_count = source["cleanup_count"];
+	        this.reclaimed_bytes = source["reclaimed_bytes"];
+	    }
+	}
+	export class Event {
+	    event_id: string;
+	    event_type: string;
+	    target_path: string;
+	    category: string;
+	    app_name: string;
+	    outcome: string;
+	    bytes_affected: number;
+	    notes: string;
+	    created_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Event(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.event_id = source["event_id"];
+	        this.event_type = source["event_type"];
+	        this.target_path = source["target_path"];
+	        this.category = source["category"];
+	        this.app_name = source["app_name"];
+	        this.outcome = source["outcome"];
+	        this.bytes_affected = source["bytes_affected"];
+	        this.notes = source["notes"];
+	        this.created_at = source["created_at"];
+	    }
+	}
+	export class PathCount {
+	    path: string;
+	    count: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new PathCount(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.count = source["count"];
+	    }
+	}
+	export class Summary {
+	    window_days: number;
+	    total_events: number;
+	    total_reclaimed_bytes: number;
+	    total_rejected_count: number;
+	    top_recurring_apps: AppMemoryStat[];
+	    rejected_targets: PathCount[];
+	    frequent_lock_failures: PathCount[];
+	    recent_events: Event[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Summary(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.window_days = source["window_days"];
+	        this.total_events = source["total_events"];
+	        this.total_reclaimed_bytes = source["total_reclaimed_bytes"];
+	        this.total_rejected_count = source["total_rejected_count"];
+	        this.top_recurring_apps = this.convertValues(source["top_recurring_apps"], AppMemoryStat);
+	        this.rejected_targets = this.convertValues(source["rejected_targets"], PathCount);
+	        this.frequent_lock_failures = this.convertValues(source["frequent_lock_failures"], PathCount);
+	        this.recent_events = this.convertValues(source["recent_events"], Event);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

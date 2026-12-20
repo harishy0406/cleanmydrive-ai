@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Plus, RotateCcw, Save, Trash2, ShieldAlert, Database } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Plus, RotateCcw, Save, Trash2, ShieldAlert, Database, Cpu, Brain } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -10,7 +10,9 @@ import {
   CardTitle,
   Switch,
 } from '../components/ui/primitives';
-import type { AppConfig, AppInfo, ThemeMode } from '../types/app';
+import { formatBytes } from '../lib/format';
+import { backendService } from '../services/backend';
+import type { AIModelSpec, AppConfig, AppInfo, StorageMemorySummary, ThemeMode } from '../types/app';
 
 interface SettingsPageProps {
   config: AppConfig;
@@ -32,10 +34,40 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [newProtected, setNewProtected] = useState('');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [models, setModels] = useState<AIModelSpec[]>([]);
+  const [memorySummary, setMemorySummary] = useState<StorageMemorySummary | null>(null);
 
-  React.useEffect(() => {
+  useEffect(() => {
     setDraft(config);
   }, [config]);
+
+  useEffect(() => {
+    const loadExtras = async () => {
+      try {
+        const [cat, mem] = await Promise.all([
+          backendService.getAIModelCatalog(),
+          backendService.getStorageMemory(30),
+        ]);
+        setModels(cat);
+        setMemorySummary(mem);
+      } catch {
+        // ignore in unit tests if unmocked
+      }
+    };
+    void loadExtras();
+  }, []);
+
+  const handleResetMemory = async () => {
+    await backendService.resetStorageMemory();
+    setMemorySummary(await backendService.getStorageMemory(30));
+    setStatusMsg('Personal Storage Memory cleared.');
+  };
+
+  const handleDeleteModel = async (id: string) => {
+    await backendService.deleteAIModel(id);
+    setModels(await backendService.getAIModelCatalog());
+    setStatusMsg(`Deleted local model ${id}.`);
+  };
 
   const handleSave = async (next: AppConfig = draft) => {
     setErrorMsg(null);
@@ -405,6 +437,89 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <div>
               <div className="text-slate-500">Application Log</div>
               <div className="truncate font-mono text-[11px]">{appInfo?.log_path || '—'}</div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Local AI Model Catalog */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Cpu className="h-4 w-4 text-sky-500" />
+              Local GGUF Model Catalog
+            </CardTitle>
+            <CardDescription>
+              Curated quantized models for optional offline llama.cpp inference
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2 text-xs">
+            {models.length === 0 ? (
+              <p className="text-slate-500">Model catalog unavailable in this preview.</p>
+            ) : (
+              models.map((m) => (
+                <div
+                  key={m.id}
+                  className="flex items-center justify-between gap-3 rounded-md border border-slate-200 px-3 py-2 dark:border-slate-800"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold">{m.name}</span>
+                      <Badge variant="outline">{m.size_label}</Badge>
+                      <Badge variant="default">{m.ram_required_gb} GB RAM</Badge>
+                      {m.installed && <Badge variant="emerald">Installed</Badge>}
+                    </div>
+                    <div className="truncate text-[11px] text-slate-500">{m.description}</div>
+                  </div>
+                  {m.installed && (
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onClick={() => void handleDeleteModel(m.id)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Personal Storage Memory Controls */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Brain className="h-4 w-4 text-sky-500" />
+                  Personal Storage Memory
+                </CardTitle>
+                <CardDescription>
+                  Long-term local memory of cleanups, rejections, and recurring issues
+                </CardDescription>
+              </div>
+              <Button size="sm" variant="secondary" onClick={() => void handleResetMemory()}>
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset Memory
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-2 text-xs">
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-lg border border-slate-200 p-2.5 dark:border-slate-800">
+                <div className="text-slate-500">Events (30d)</div>
+                <div className="mt-0.5 text-base font-bold">{memorySummary?.total_events ?? 0}</div>
+              </div>
+              <div className="rounded-lg border border-slate-200 p-2.5 dark:border-slate-800">
+                <div className="text-slate-500">Reclaimed</div>
+                <div className="mt-0.5 text-base font-bold text-emerald-600 dark:text-emerald-400">
+                  {formatBytes(memorySummary?.total_reclaimed_bytes ?? 0)}
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-200 p-2.5 dark:border-slate-800">
+                <div className="text-slate-500">Rejected</div>
+                <div className="mt-0.5 text-base font-bold">{memorySummary?.total_rejected_count ?? 0}</div>
+              </div>
             </div>
           </CardContent>
         </Card>
