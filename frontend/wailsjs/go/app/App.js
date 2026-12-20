@@ -6,12 +6,24 @@ export function BuildCleanupPreview(arg1) {
   return window['go']['app']['App']['BuildCleanupPreview'](arg1);
 }
 
+export function BuildProjectCleanupPreview(arg1) {
+  return window['go']['app']['App']['BuildProjectCleanupPreview'](arg1);
+}
+
 export function CancelScan() {
   return window['go']['app']['App']['CancelScan']();
 }
 
+export function DeleteQuarantineItem(arg1) {
+  return window['go']['app']['App']['DeleteQuarantineItem'](arg1);
+}
+
 export function ExecuteCleanup(arg1) {
   return window['go']['app']['App']['ExecuteCleanup'](arg1);
+}
+
+export function ExecuteProjectCleanup(arg1) {
+  return window['go']['app']['App']['ExecuteProjectCleanup'](arg1);
 }
 
 export function GetAppInfo() {
@@ -22,8 +34,16 @@ export function GetCleanupHistory(arg1) {
   return window['go']['app']['App']['GetCleanupHistory'](arg1);
 }
 
+export function GetCleanupHistoryFiltered(arg1, arg2, arg3) {
+  return window['go']['app']['App']['GetCleanupHistoryFiltered'](arg1, arg2, arg3);
+}
+
 export function GetConfig() {
   return window['go']['app']['App']['GetConfig']();
+}
+
+export function GetEvidenceForMatch(arg1) {
+  return window['go']['app']['App']['GetEvidenceForMatch'](arg1);
 }
 
 export function GetLatestDetection() {
@@ -32,6 +52,10 @@ export function GetLatestDetection() {
 
 export function GetLatestScan(arg1) {
   return window['go']['app']['App']['GetLatestScan'](arg1);
+}
+
+export function GetQuarantineVault() {
+  return window['go']['app']['App']['GetQuarantineVault']();
 }
 
 export function GetRuleCatalog() {
@@ -54,6 +78,14 @@ export function GetUserDirectories() {
   return window['go']['app']['App']['GetUserDirectories']();
 }
 
+export function PurgeQuarantineExpired() {
+  return window['go']['app']['App']['PurgeQuarantineExpired']();
+}
+
+export function RecordCleanupRejection(arg1, arg2) {
+  return window['go']['app']['App']['RecordCleanupRejection'](arg1, arg2);
+}
+
 export function ResetConfig() {
   return window['go']['app']['App']['ResetConfig']();
 }
@@ -72,6 +104,10 @@ export function SetRuleEnabled(arg1, arg2) {
 
 export function SimulateCleanup(arg1) {
   return window['go']['app']['App']['SimulateCleanup'](arg1);
+}
+
+export function SimulateScenario(arg1) {
+  return window['go']['app']['App']['SimulateScenario'](arg1);
 }
 
 export function StartScan(arg1, arg2) {

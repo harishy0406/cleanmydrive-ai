@@ -184,6 +184,44 @@ export namespace app {
 	        this.db_healthy = source["db_healthy"];
 	    }
 	}
+	export class ScenarioParams {
+	    scenario_label: string;
+	    min_evidence_score: number;
+	    match_ids: string[];
+	    project_ids: string[];
+	    relocations: simulator.RelocationAction[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ScenarioParams(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.scenario_label = source["scenario_label"];
+	        this.min_evidence_score = source["min_evidence_score"];
+	        this.match_ids = source["match_ids"];
+	        this.project_ids = source["project_ids"];
+	        this.relocations = this.convertValues(source["relocations"], simulator.RelocationAction);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 
 }
 
@@ -662,6 +700,75 @@ export namespace projects {
 
 }
 
+export namespace quarantine {
+	
+	export class Manifest {
+	    cleanup_id: string;
+	    original_path: string;
+	    stored_path: string;
+	    size_bytes: number;
+	    quarantined_at: string;
+	    expires_at: string;
+	    is_expired: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Manifest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.cleanup_id = source["cleanup_id"];
+	        this.original_path = source["original_path"];
+	        this.stored_path = source["stored_path"];
+	        this.size_bytes = source["size_bytes"];
+	        this.quarantined_at = source["quarantined_at"];
+	        this.expires_at = source["expires_at"];
+	        this.is_expired = source["is_expired"];
+	    }
+	}
+	export class VaultSummary {
+	    vault_dir: string;
+	    items: Manifest[];
+	    item_count: number;
+	    total_bytes: number;
+	    max_bytes: number;
+	    expired_count: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new VaultSummary(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.vault_dir = source["vault_dir"];
+	        this.items = this.convertValues(source["items"], Manifest);
+	        this.item_count = source["item_count"];
+	        this.total_bytes = source["total_bytes"];
+	        this.max_bytes = source["max_bytes"];
+	        this.expired_count = source["expired_count"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
 export namespace rules {
 	
 	export class RuleConflict {
@@ -950,6 +1057,7 @@ export namespace simulator {
 	    after_free: number;
 	    after_used_percent: number;
 	    recovered_bytes: number;
+	    added_bytes: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new DriveSimulation(source);
@@ -967,9 +1075,11 @@ export namespace simulator {
 	        this.after_free = source["after_free"];
 	        this.after_used_percent = source["after_used_percent"];
 	        this.recovered_bytes = source["recovered_bytes"];
+	        this.added_bytes = source["added_bytes"];
 	    }
 	}
 	export class ImpactNote {
+	    action_type: string;
 	    rule_id: string;
 	    rule_name: string;
 	    app_name: string;
@@ -984,6 +1094,7 @@ export namespace simulator {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.action_type = source["action_type"];
 	        this.rule_id = source["rule_id"];
 	        this.rule_name = source["rule_name"];
 	        this.app_name = source["app_name"];
@@ -993,13 +1104,56 @@ export namespace simulator {
 	        this.evidence_score = source["evidence_score"];
 	    }
 	}
+	export class RelocationAction {
+	    label: string;
+	    source_path: string;
+	    dest_drive: string;
+	    size_bytes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RelocationAction(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.label = source["label"];
+	        this.source_path = source["source_path"];
+	        this.dest_drive = source["dest_drive"];
+	        this.size_bytes = source["size_bytes"];
+	    }
+	}
+	export class RiskBreakdown {
+	    safe_count: number;
+	    safe_bytes: number;
+	    review_count: number;
+	    review_bytes: number;
+	    protected_count: number;
+	    protected_bytes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RiskBreakdown(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.safe_count = source["safe_count"];
+	        this.safe_bytes = source["safe_bytes"];
+	        this.review_count = source["review_count"];
+	        this.review_bytes = source["review_bytes"];
+	        this.protected_count = source["protected_count"];
+	        this.protected_bytes = source["protected_bytes"];
+	    }
+	}
 	export class SimulationResult {
+	    scenario_label: string;
 	    drives: DriveSimulation[];
 	    estimated_recovered_bytes: number;
+	    shifted_bytes: number;
 	    approved_count: number;
 	    blocked_count: number;
 	    blocked_bytes: number;
 	    blocked_items: safety.BlockedItem[];
+	    risk_breakdown: RiskBreakdown;
 	    impacts: ImpactNote[];
 	
 	    static createFrom(source: any = {}) {
@@ -1008,12 +1162,15 @@ export namespace simulator {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.scenario_label = source["scenario_label"];
 	        this.drives = this.convertValues(source["drives"], DriveSimulation);
 	        this.estimated_recovered_bytes = source["estimated_recovered_bytes"];
+	        this.shifted_bytes = source["shifted_bytes"];
 	        this.approved_count = source["approved_count"];
 	        this.blocked_count = source["blocked_count"];
 	        this.blocked_bytes = source["blocked_bytes"];
 	        this.blocked_items = this.convertValues(source["blocked_items"], safety.BlockedItem);
+	        this.risk_breakdown = this.convertValues(source["risk_breakdown"], RiskBreakdown);
 	        this.impacts = this.convertValues(source["impacts"], ImpactNote);
 	    }
 	

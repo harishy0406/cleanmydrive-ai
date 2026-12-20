@@ -217,3 +217,23 @@ func (s *Service) GetMatchesByIDs(matchIDs []string) []rules.RuleMatch {
 	}
 	return out
 }
+
+// GetProjectsByIDs resolves a list of project_ids against the latest detection report.
+func (s *Service) GetProjectsByIDs(projectIDs []string) []projects.ProjectFinding {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.latest == nil {
+		return nil
+	}
+	wanted := make(map[string]bool, len(projectIDs))
+	for _, id := range projectIDs {
+		wanted[id] = true
+	}
+	var out []projects.ProjectFinding
+	for _, p := range s.latest.Projects {
+		if wanted[p.ProjectID] {
+			out = append(out, p)
+		}
+	}
+	return out
+}

@@ -3,27 +3,41 @@
 import {cleanup} from '../models';
 import {app} from '../models';
 import {config} from '../models';
+import {safety} from '../models';
 import {analyzer} from '../models';
 import {scanner} from '../models';
+import {quarantine} from '../models';
 import {discovery} from '../models';
 import {platform} from '../models';
 import {simulator} from '../models';
 
 export function BuildCleanupPreview(arg1:Array<string>):Promise<cleanup.CleanupPreview>;
 
+export function BuildProjectCleanupPreview(arg1:Array<string>):Promise<cleanup.CleanupPreview>;
+
 export function CancelScan():Promise<void>;
 
+export function DeleteQuarantineItem(arg1:string):Promise<void>;
+
 export function ExecuteCleanup(arg1:Array<string>):Promise<cleanup.ExecutionReport>;
+
+export function ExecuteProjectCleanup(arg1:Array<string>):Promise<cleanup.ExecutionReport>;
 
 export function GetAppInfo():Promise<app.AppInfo>;
 
 export function GetCleanupHistory(arg1:number):Promise<Array<cleanup.HistoryRecord>>;
 
+export function GetCleanupHistoryFiltered(arg1:number,arg2:string,arg3:string):Promise<Array<cleanup.HistoryRecord>>;
+
 export function GetConfig():Promise<config.Config>;
+
+export function GetEvidenceForMatch(arg1:string):Promise<safety.EvidenceReport>;
 
 export function GetLatestDetection():Promise<analyzer.DetectionReport>;
 
 export function GetLatestScan(arg1:string):Promise<scanner.ScanSummary>;
+
+export function GetQuarantineVault():Promise<quarantine.VaultSummary>;
 
 export function GetRuleCatalog():Promise<Array<analyzer.RuleSummary>>;
 
@@ -35,6 +49,10 @@ export function GetStorageOverview():Promise<discovery.StorageOverview>;
 
 export function GetUserDirectories():Promise<platform.UserDirectories>;
 
+export function PurgeQuarantineExpired():Promise<number>;
+
+export function RecordCleanupRejection(arg1:Array<string>,arg2:string):Promise<void>;
+
 export function ResetConfig():Promise<config.Config>;
 
 export function RestoreQuarantineItem(arg1:string):Promise<void>;
@@ -44,6 +62,8 @@ export function RunDetection(arg1:string):Promise<analyzer.DetectionReport>;
 export function SetRuleEnabled(arg1:string,arg2:boolean):Promise<void>;
 
 export function SimulateCleanup(arg1:Array<string>):Promise<simulator.SimulationResult>;
+
+export function SimulateScenario(arg1:app.ScenarioParams):Promise<simulator.SimulationResult>;
 
 export function StartScan(arg1:string,arg2:string):Promise<string>;
 
