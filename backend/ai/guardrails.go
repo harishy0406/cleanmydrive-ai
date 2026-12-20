@@ -33,33 +33,48 @@ type CitationCheck struct {
 	UngroundedPaths []string `json:"ungrounded_paths"`
 }
 
-var windowsPathRe = regexp.MustCompile(`[A-Za-z]:\\(?:[^\s"'` + "`" + `,;()\[\]{}<>]+(?:\s+[^\s"'` + "`" + `,;()\[\]{}<>\\]+)*)?`)
+var windowsPathRe = regexp.MustCompile(`[A-Za-z]:\\[^\s"'` + "`" + `,;()\[\]{}<>]+`)
 
 // ValidateCitedPaths checks whether any Windows path referenced in text exists in knownPaths.
+// Matching known paths first preserves legitimate spaces (e.g., "User Data\Default\Cache")
+// without greedily swallowing surrounding prose.
 func ValidateCitedPaths(text string, knownPaths []string) CitationCheck {
-	known := make(map[string]string, len(knownPaths))
+	var check CitationCheck
+	masked := text
+	maskedLower := strings.ToLower(masked)
+	seenVerified := make(map[string]bool)
+
 	for _, p := range knownPaths {
-		norm := strings.ToLower(strings.TrimRight(filepath.Clean(p), `\/`))
-		known[norm] = p
+		trimmed := strings.TrimRight(strings.TrimSpace(p), `\/`)
+		if len(trimmed) < 3 { // skip bare drive roots like "C:\" from masking prose
+			continue
+		}
+		targetLow := strings.ToLower(trimmed)
+		for {
+			idx := strings.Index(maskedLower, targetLow)
+			if idx == -1 {
+				break
+			}
+			if !seenVerified[targetLow] {
+				seenVerified[targetLow] = true
+				check.VerifiedPaths = append(check.VerifiedPaths, p)
+			}
+			end := idx + len(targetLow)
+			masked = masked[:idx] + strings.Repeat(" ", len(targetLow)) + masked[end:]
+			maskedLower = strings.ToLower(masked)
+		}
 	}
 
-	rawMatches := windowsPathRe.FindAllString(text, -1)
-	seen := make(map[string]bool)
-	var check CitationCheck
-
+	rawMatches := windowsPathRe.FindAllString(masked, -1)
+	seenUngrounded := make(map[string]bool)
 	for _, raw := range rawMatches {
 		cleaned := strings.TrimRight(raw, `.,;:!?)'"]`)
 		norm := strings.ToLower(strings.TrimRight(filepath.Clean(cleaned), `\/`))
-		if seen[norm] || len(norm) < 2 {
+		if seenUngrounded[norm] || len(norm) < 3 {
 			continue
 		}
-		seen[norm] = true
-
-		if orig, ok := known[norm]; ok {
-			check.VerifiedPaths = append(check.VerifiedPaths, orig)
-		} else {
-			check.UngroundedPaths = append(check.UngroundedPaths, cleaned)
-		}
+		seenUngrounded[norm] = true
+		check.UngroundedPaths = append(check.UngroundedPaths, cleaned)
 	}
 	return check
 }

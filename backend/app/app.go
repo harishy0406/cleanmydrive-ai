@@ -7,12 +7,14 @@ import (
 	"path/filepath"
 	"runtime"
 
+	"cleanmydrive-ai/backend/ai"
 	"cleanmydrive-ai/backend/analyzer"
 	"cleanmydrive-ai/backend/cleanup"
 	"cleanmydrive-ai/backend/config"
 	"cleanmydrive-ai/backend/database"
 	"cleanmydrive-ai/backend/discovery"
 	"cleanmydrive-ai/backend/logger"
+	"cleanmydrive-ai/backend/memory"
 	"cleanmydrive-ai/backend/platform"
 	winplatform "cleanmydrive-ai/backend/platform/windows"
 	"cleanmydrive-ai/backend/quarantine"
@@ -22,7 +24,7 @@ import (
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-const AppVersion = "0.4.0-phase4"
+const AppVersion = "0.5.0-phase5"
 
 // AppInfo exposes diagnostics and runtime metadata to the frontend.
 type AppInfo struct {
@@ -53,7 +55,38 @@ type App struct {
 	simulator  *simulator.Simulator
 	quarantine *quarantine.Manager
 	cleanup    *cleanup.Executor
+	memory     *memory.Store
+	aiModels   *ai.ModelManager
+	aiRuntime  *ai.RuntimeManager
+	aiSvc      *ai.Service
 	initErr    error
+}
+
+type readOnlyAIProvider struct {
+	os       platform.OSAdapter
+	analyzer *analyzer.Service
+	memory   *memory.Store
+}
+
+func (p readOnlyAIProvider) ListDrives() ([]platform.DriveInfo, error) {
+	if p.os == nil {
+		return nil, nil
+	}
+	return p.os.ListDrives()
+}
+
+func (p readOnlyAIProvider) LatestDetection() *analyzer.DetectionReport {
+	if p.analyzer == nil {
+		return nil
+	}
+	return p.analyzer.GetLatestReport()
+}
+
+func (p readOnlyAIProvider) MemorySummary(windowDays int) (memory.Summary, error) {
+	if p.memory == nil {
+		return memory.Summary{}, nil
+	}
+	return p.memory.GetSummary(windowDays)
 }
 
 // NewApp constructs an unstarted App instance.
@@ -139,11 +172,27 @@ func (a *App) Startup(ctx context.Context) {
 	a.cleanup = cleanup.NewExecutor(a.osAdapter, a.db, a.cfg, a.safety, a.quarantine, a.log.Slog())
 	_, _ = a.cleanup.RecoverInterrupted()
 
+	a.memory = memory.NewStore(a.db)
+	if modelsMgr, err := ai.NewModelManager(filepath.Join(dataDir, "Models")); err != nil {
+		a.log.Slog().Error("failed to initialize AI model manager", "error", err)
+	} else {
+		a.aiModels = modelsMgr
+		a.aiRuntime = ai.NewRuntimeManager(filepath.Join(dataDir, "runtime"), modelsMgr, a.log.Slog())
+		a.aiSvc = ai.NewService(a.db, modelsMgr, a.aiRuntime, readOnlyAIProvider{
+			os:       a.osAdapter,
+			analyzer: a.analyzer,
+			memory:   a.memory,
+		}, a.log.Slog())
+	}
+
 	a.log.Slog().Info("CleanMyDrive AI started", "version", AppVersion, "data_dir", dataDir)
 }
 
-// Shutdown cancels any active scan and releases database and logger resources cleanly.
+// Shutdown cancels any active scan, stops llama-server, and releases database and logger resources.
 func (a *App) Shutdown(_ context.Context) {
+	if a.aiSvc != nil {
+		a.aiSvc.Shutdown()
+	}
 	if a.scanner != nil {
 		_ = a.scanner.CancelScan()
 	}
@@ -163,7 +212,7 @@ func (a *App) GetAppInfo() AppInfo {
 	info := AppInfo{
 		Name:       "CleanMyDrive AI",
 		Version:    AppVersion,
-		Phase:      "Phase 4: Safety Engine, Simulator & Cleanup",
+		Phase:      "Phase 5: Local AI & Ask My Storage",
 		OS:         runtime.GOOS,
 		Arch:       runtime.GOARCH,
 		AppDataDir: a.appDataDir,
@@ -522,4 +571,106 @@ func (a *App) ExecuteProjectCleanup(projectIDs []string) (cleanup.ExecutionRepor
 		return cleanup.ExecutionReport{}, fmt.Errorf("cleanup executor not initialized")
 	}
 	return a.cleanup.ExecuteProjectArtifacts(a.analyzer.GetProjectsByIDs(projectIDs))
+}
+
+// GetAIStatus reports the local llama-server sidecar status and installed model count.
+func (a *App) GetAIStatus() ai.RuntimeStatus {
+	if a.aiRuntime == nil {
+		return ai.RuntimeStatus{State: "unavailable", Message: "AI runtime not initialized."}
+	}
+	return a.aiRuntime.Status()
+}
+
+// GetAIModelCatalog lists curated local GGUF models with installation status.
+func (a *App) GetAIModelCatalog() []ai.ModelSpec {
+	if a.aiModels == nil {
+		return nil
+	}
+	return a.aiModels.ListCatalog()
+}
+
+// DeleteAIModel removes a downloaded GGUF model from disk.
+func (a *App) DeleteAIModel(modelID string) error {
+	if a.aiModels == nil {
+		return fmt.Errorf("AI model manager not initialized")
+	}
+	return a.aiModels.DeleteModel(modelID)
+}
+
+// AskMyStorage answers storage questions grounded strictly in metadata and Personal Storage Memory.
+func (a *App) AskMyStorage(conversationID string, question string) (ai.AssistantReply, error) {
+	if a.initErr != nil {
+		return ai.AssistantReply{}, a.initErr
+	}
+	if a.aiSvc == nil {
+		return ai.AssistantReply{}, fmt.Errorf("AI assistant service not initialized")
+	}
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return a.aiSvc.Ask(ctx, conversationID, question)
+}
+
+// InvestigateFolder returns a structured analysis for an unidentified folder using metadata only.
+func (a *App) InvestigateFolder(
+	folderPath string,
+	sizeBytes int64,
+	fileCount int64,
+	extensions map[string]int64,
+) ai.UnknownFolderInvestigation {
+	if a.aiSvc == nil {
+		return ai.UnknownFolderInvestigation{
+			Path:            folderPath,
+			ProbablePurpose: "AI service not initialized.",
+			Confidence:      "insufficient_information",
+			SafetyNote:      "Do not delete unidentified folders automatically.",
+			Mode:            "deterministic_offline",
+		}
+	}
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return a.aiSvc.InvestigateUnknownFolder(ctx, folderPath, sizeBytes, fileCount, extensions)
+}
+
+// ListAIConversations returns persisted Ask My Storage threads.
+func (a *App) ListAIConversations() ([]ai.Conversation, error) {
+	if a.aiSvc == nil {
+		return nil, nil
+	}
+	return a.aiSvc.ListConversations()
+}
+
+// GetAIConversationMessages returns messages for a persisted conversation.
+func (a *App) GetAIConversationMessages(conversationID string) ([]ai.Message, error) {
+	if a.aiSvc == nil {
+		return nil, nil
+	}
+	return a.aiSvc.GetMessages(conversationID)
+}
+
+// ClearAIConversations deletes all stored Ask My Storage threads and messages.
+func (a *App) ClearAIConversations() error {
+	if a.aiSvc == nil {
+		return nil
+	}
+	return a.aiSvc.ClearConversations()
+}
+
+// GetStorageMemory returns Personal Storage Memory insights for the trailing windowDays.
+func (a *App) GetStorageMemory(windowDays int) (memory.Summary, error) {
+	if a.memory == nil {
+		return memory.Summary{}, nil
+	}
+	return a.memory.GetSummary(windowDays)
+}
+
+// ResetStorageMemory clears all Personal Storage Memory records (privacy control).
+func (a *App) ResetStorageMemory() error {
+	if a.memory == nil {
+		return nil
+	}
+	return a.memory.ResetMemory()
 }
