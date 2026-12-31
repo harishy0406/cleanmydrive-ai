@@ -6,25 +6,33 @@ import (
 	"log/slog"
 	"path/filepath"
 	"runtime"
+	"strings"
+	"time"
 
 	"cleanmydrive-ai/backend/ai"
 	"cleanmydrive-ai/backend/analyzer"
+	"cleanmydrive-ai/backend/budgets"
 	"cleanmydrive-ai/backend/cleanup"
 	"cleanmydrive-ai/backend/config"
 	"cleanmydrive-ai/backend/database"
 	"cleanmydrive-ai/backend/discovery"
+	"cleanmydrive-ai/backend/leaks"
 	"cleanmydrive-ai/backend/logger"
 	"cleanmydrive-ai/backend/memory"
+	"cleanmydrive-ai/backend/optimizer"
 	"cleanmydrive-ai/backend/platform"
 	winplatform "cleanmydrive-ai/backend/platform/windows"
 	"cleanmydrive-ai/backend/quarantine"
+	"cleanmydrive-ai/backend/relocator"
 	"cleanmydrive-ai/backend/safety"
 	"cleanmydrive-ai/backend/scanner"
 	"cleanmydrive-ai/backend/simulator"
+	"cleanmydrive-ai/backend/snapshots"
+	"cleanmydrive-ai/backend/twin"
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-const AppVersion = "0.5.0-phase5"
+const AppVersion = "0.6.0-phase6"
 
 // AppInfo exposes diagnostics and runtime metadata to the frontend.
 type AppInfo struct {
@@ -56,6 +64,12 @@ type App struct {
 	quarantine *quarantine.Manager
 	cleanup    *cleanup.Executor
 	memory     *memory.Store
+	snapshots  *snapshots.Store
+	leaks      *leaks.Detector
+	budgets    *budgets.Manager
+	relocator  *relocator.Advisor
+	optimizer  *optimizer.Inspector
+	twin       *twin.Builder
 	aiModels   *ai.ModelManager
 	aiRuntime  *ai.RuntimeManager
 	aiSvc      *ai.Service
@@ -138,6 +152,11 @@ func (a *App) Startup(ctx context.Context) {
 		a.cfg,
 		a.log.Slog(),
 		func(eventName string, data ...any) {
+			if eventName == "scan:complete" && len(data) > 0 {
+				if sum, ok := data[0].(*scanner.ScanSummary); ok && sum != nil {
+					a.recordSnapshotFromScan(sum)
+				}
+			}
 			if a.ctx != nil {
 				wailsruntime.EventsEmit(a.ctx, eventName, data...)
 			}
@@ -173,6 +192,12 @@ func (a *App) Startup(ctx context.Context) {
 	_, _ = a.cleanup.RecoverInterrupted()
 
 	a.memory = memory.NewStore(a.db)
+	a.snapshots = snapshots.NewStore(a.db)
+	a.leaks = leaks.NewDetector(a.osAdapter, a.db, a.snapshots)
+	a.budgets = budgets.NewManager(a.db)
+	a.relocator = relocator.NewAdvisor(a.osAdapter, a.db)
+	a.optimizer = optimizer.NewInspector(a.osAdapter)
+	a.twin = twin.NewBuilder(a.osAdapter, a.db)
 	if modelsMgr, err := ai.NewModelManager(filepath.Join(dataDir, "Models")); err != nil {
 		a.log.Slog().Error("failed to initialize AI model manager", "error", err)
 	} else {
@@ -212,7 +237,7 @@ func (a *App) GetAppInfo() AppInfo {
 	info := AppInfo{
 		Name:       "CleanMyDrive AI",
 		Version:    AppVersion,
-		Phase:      "Phase 5: Local AI & Ask My Storage",
+		Phase:      "Phase 6: Space Leaks, Budgets, Relocation & Digital Twin",
 		OS:         runtime.GOOS,
 		Arch:       runtime.GOARCH,
 		AppDataDir: a.appDataDir,
@@ -673,4 +698,147 @@ func (a *App) ResetStorageMemory() error {
 		return nil
 	}
 	return a.memory.ResetMemory()
+}
+
+func (a *App) recordSnapshotFromScan(sum *scanner.ScanSummary) {
+	if a.snapshots == nil || a.osAdapter == nil {
+		return
+	}
+	drives, err := a.osAdapter.ListDrives()
+	if err != nil || len(drives) == 0 {
+		return
+	}
+	targetDrive := drives[0]
+	for _, d := range drives {
+		if d.IsSystemDrive {
+			targetDrive = d
+		}
+		if strings.EqualFold(filepath.VolumeName(sum.Session.DrivePath), filepath.VolumeName(d.DrivePath)) {
+			targetDrive = d
+			break
+		}
+	}
+	var nodes []snapshots.SnapshotNode
+	for _, f := range sum.TopFolders {
+		nodes = append(nodes, snapshots.SnapshotNode{
+			Path:      f.Path,
+			SizeBytes: f.SizeBytes,
+			Category:  f.Category,
+		})
+	}
+	_, _ = a.snapshots.CreateSnapshot(
+		targetDrive.DriveID,
+		sum.Session.ScanID,
+		int64(targetDrive.UsedBytes),
+		int64(targetDrive.AvailableBytes),
+		sum.Session.InaccessibleCount > 0 || sum.Session.Status != scanner.SessionCompleted,
+		nodes,
+		time.Now().UTC(),
+	)
+}
+
+// GetStorageSnapshots returns historical snapshots for driveID (or all drives).
+func (a *App) GetStorageSnapshots(driveID string, limit int) ([]snapshots.Snapshot, error) {
+	if a.snapshots == nil {
+		return nil, fmt.Errorf("snapshot store not initialized")
+	}
+	return a.snapshots.ListSnapshots(driveID, limit)
+}
+
+// CompareStorageSnapshots compares latest snapshot against previous/24h/7d/30d window.
+func (a *App) CompareStorageSnapshots(driveID string, window string) (snapshots.Comparison, error) {
+	if a.snapshots == nil {
+		return snapshots.Comparison{}, fmt.Errorf("snapshot store not initialized")
+	}
+	return a.snapshots.Compare(driveID, window)
+}
+
+// AnalyzeSpaceLeaks runs the Space Leak Detective for a drive and windowDays.
+func (a *App) AnalyzeSpaceLeaks(driveID string, windowDays int) ([]leaks.SpaceLeak, error) {
+	if a.leaks == nil {
+		return nil, fmt.Errorf("space leak detector not initialized")
+	}
+	found, err := a.leaks.Analyze(driveID, windowDays)
+	if err != nil || len(found) > 0 {
+		return found, err
+	}
+	return a.leaks.ListSaved(20)
+}
+
+// GetStorageBudgets evaluates configured category budgets against latest detection usage.
+func (a *App) GetStorageBudgets() ([]budgets.Budget, error) {
+	if a.budgets == nil {
+		return nil, fmt.Errorf("budget manager not initialized")
+	}
+	usage := map[string]int64{}
+	if a.analyzer != nil {
+		if rep := a.analyzer.GetLatestReport(); rep != nil {
+			for _, m := range rep.RuleMatches {
+				usage[string(m.Category)] += m.SizeBytes
+			}
+			usage["ai_ml"] += rep.AIModels.TotalBytes
+			usage["developer"] += rep.TotalProjectBytes
+		}
+	}
+	return a.budgets.List(usage)
+}
+
+// UpdateStorageBudget updates a category's soft budget limit, alert threshold, and enabled toggle.
+func (a *App) UpdateStorageBudget(category string, limitGB int, thresholdPct int, enabled bool) error {
+	if a.budgets == nil {
+		return fmt.Errorf("budget manager not initialized")
+	}
+	return a.budgets.Update(category, limitGB, thresholdPct, enabled)
+}
+
+// ForecastDriveExhaustion runs gated OLS exhaustion forecasting for a drive.
+func (a *App) ForecastDriveExhaustion(driveID string) (budgets.ExhaustionForecast, error) {
+	if a.snapshots == nil || a.osAdapter == nil {
+		return budgets.ExhaustionForecast{}, fmt.Errorf("forecast dependencies not initialized")
+	}
+	drives, err := a.osAdapter.ListDrives()
+	if err != nil {
+		return budgets.ExhaustionForecast{}, err
+	}
+	var totalCap uint64
+	for _, d := range drives {
+		if d.DriveID == driveID || driveID == "" && d.IsSystemDrive {
+			driveID = d.DriveID
+			totalCap = d.TotalCapacity
+			break
+		}
+	}
+	snaps, err := a.snapshots.ListSnapshots(driveID, 60)
+	if err != nil {
+		return budgets.ExhaustionForecast{}, err
+	}
+	return budgets.ForecastExhaustion(driveID, totalCap, snaps), nil
+}
+
+// GetRelocationRecommendations detects constrained drives and suggests app-native relocations.
+func (a *App) GetRelocationRecommendations() ([]relocator.Recommendation, error) {
+	if a.relocator == nil {
+		return nil, fmt.Errorf("relocator not initialized")
+	}
+	return a.relocator.Recommend()
+}
+
+// GetOptimizationWorkflows discovers guided Docker, WSL2, Hibernation, and cache-cap workflows.
+func (a *App) GetOptimizationWorkflows() ([]optimizer.Workflow, error) {
+	if a.optimizer == nil {
+		return nil, fmt.Errorf("optimizer not initialized")
+	}
+	return a.optimizer.DiscoverWorkflows()
+}
+
+// GetStorageDigitalTwin builds and returns the live Storage Digital Twin graph.
+func (a *App) GetStorageDigitalTwin() (twin.TwinGraph, error) {
+	if a.twin == nil {
+		return twin.TwinGraph{}, fmt.Errorf("digital twin builder not initialized")
+	}
+	var rep *analyzer.DetectionReport
+	if a.analyzer != nil {
+		rep = a.analyzer.GetLatestReport()
+	}
+	return a.twin.Build(rep)
 }

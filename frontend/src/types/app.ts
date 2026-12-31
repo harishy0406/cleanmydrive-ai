@@ -440,6 +440,129 @@ export interface StorageMemorySummary {
   recent_events: StorageMemoryEvent[];
 }
 
+export interface Snapshot {
+  snapshot_id: string;
+  drive_id: string;
+  scan_id: string;
+  total_used_bytes: number;
+  total_free_bytes: number;
+  is_incomplete: boolean;
+  created_at: string;
+}
+
+export interface FolderDelta {
+  path: string;
+  category: string;
+  baseline_bytes: number;
+  current_bytes: number;
+  delta_bytes: number;
+  is_new: boolean;
+}
+
+export interface SnapshotComparison {
+  drive_id: string;
+  window: string;
+  baseline_snapshot: Snapshot | null;
+  current_snapshot: Snapshot | null;
+  baseline_incomplete: boolean;
+  total_used_delta: number;
+  window_days: number;
+  top_growing: FolderDelta[];
+  top_shrinking: FolderDelta[];
+  insight: string;
+}
+
+export interface SpaceLeak {
+  leak_id: string;
+  path: string;
+  category: string;
+  app_name: string;
+  growth_bytes: number;
+  growth_rate_per_day: number;
+  window_days: number;
+  regrowth_count: number;
+  suspected_process: string;
+  explanation: string;
+  detected_at: string;
+}
+
+export interface StorageBudget {
+  budget_id: string;
+  category: string;
+  display_name: string;
+  limit_bytes: number;
+  alert_threshold_pct: number;
+  enabled: boolean;
+  used_bytes: number;
+  used_percent: number;
+  status: 'ok' | 'warning' | 'exceeded' | 'disabled' | string;
+  updated_at: string;
+}
+
+export interface ExhaustionForecast {
+  drive_id: string;
+  has_sufficient_data: boolean;
+  snapshot_count: number;
+  span_days: number;
+  growth_bytes_per_day: number;
+  days_until_full: number;
+  uncertainty_days: number;
+  estimated_full_date: string;
+  message: string;
+}
+
+export interface RelocationRecommendation {
+  id: string;
+  workload: string;
+  source_path: string;
+  source_drive: string;
+  dest_drive: string;
+  suggested_dest: string;
+  size_bytes: number;
+  method: string;
+  env_var_name: string;
+  performance_note: string;
+  command_preview: string;
+  rollback_guidance: string;
+}
+
+export interface OptimizationWorkflow {
+  id: string;
+  title: string;
+  category: string;
+  detected: boolean;
+  estimated_bytes: number;
+  requires_elevation: boolean;
+  reversible: boolean;
+  summary: string;
+  steps: string[];
+  command: string;
+  warning: string;
+}
+
+export interface TwinNode {
+  node_id: string;
+  node_type: 'drive' | 'app' | 'cache' | 'project' | 'artifact' | 'ai_model' | 'ai_runtime' | string;
+  label: string;
+  path: string;
+  size_bytes: number;
+  metadata: Record<string, string>;
+  updated_at: string;
+}
+
+export interface TwinEdge {
+  edge_id: string;
+  source_node_id: string;
+  target_node_id: string;
+  relation_type: string;
+}
+
+export interface TwinGraph {
+  nodes: TwinNode[];
+  edges: TwinEdge[];
+  updated_at: string;
+}
+
 export interface PreviewItem {
   match_id: string;
   rule_id: string;

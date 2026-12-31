@@ -393,6 +393,69 @@ export namespace app {
 
 }
 
+export namespace budgets {
+	
+	export class Budget {
+	    budget_id: string;
+	    category: string;
+	    display_name: string;
+	    limit_bytes: number;
+	    alert_threshold_pct: number;
+	    enabled: boolean;
+	    used_bytes: number;
+	    used_percent: number;
+	    status: string;
+	    updated_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Budget(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.budget_id = source["budget_id"];
+	        this.category = source["category"];
+	        this.display_name = source["display_name"];
+	        this.limit_bytes = source["limit_bytes"];
+	        this.alert_threshold_pct = source["alert_threshold_pct"];
+	        this.enabled = source["enabled"];
+	        this.used_bytes = source["used_bytes"];
+	        this.used_percent = source["used_percent"];
+	        this.status = source["status"];
+	        this.updated_at = source["updated_at"];
+	    }
+	}
+	export class ExhaustionForecast {
+	    drive_id: string;
+	    has_sufficient_data: boolean;
+	    snapshot_count: number;
+	    span_days: number;
+	    growth_bytes_per_day: number;
+	    days_until_full: number;
+	    uncertainty_days: number;
+	    estimated_full_date: string;
+	    message: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ExhaustionForecast(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.drive_id = source["drive_id"];
+	        this.has_sufficient_data = source["has_sufficient_data"];
+	        this.snapshot_count = source["snapshot_count"];
+	        this.span_days = source["span_days"];
+	        this.growth_bytes_per_day = source["growth_bytes_per_day"];
+	        this.days_until_full = source["days_until_full"];
+	        this.uncertainty_days = source["uncertainty_days"];
+	        this.estimated_full_date = source["estimated_full_date"];
+	        this.message = source["message"];
+	    }
+	}
+
+}
+
 export namespace cleanup {
 	
 	export class PreviewItem {
@@ -724,6 +787,43 @@ export namespace footprints {
 
 }
 
+export namespace leaks {
+	
+	export class SpaceLeak {
+	    leak_id: string;
+	    path: string;
+	    category: string;
+	    app_name: string;
+	    growth_bytes: number;
+	    growth_rate_per_day: number;
+	    window_days: number;
+	    regrowth_count: number;
+	    suspected_process: string;
+	    explanation: string;
+	    detected_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SpaceLeak(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.leak_id = source["leak_id"];
+	        this.path = source["path"];
+	        this.category = source["category"];
+	        this.app_name = source["app_name"];
+	        this.growth_bytes = source["growth_bytes"];
+	        this.growth_rate_per_day = source["growth_rate_per_day"];
+	        this.window_days = source["window_days"];
+	        this.regrowth_count = source["regrowth_count"];
+	        this.suspected_process = source["suspected_process"];
+	        this.explanation = source["explanation"];
+	        this.detected_at = source["detected_at"];
+	    }
+	}
+
+}
+
 export namespace memory {
 	
 	export class AppMemoryStat {
@@ -827,6 +927,43 @@ export namespace memory {
 		    }
 		    return a;
 		}
+	}
+
+}
+
+export namespace optimizer {
+	
+	export class Workflow {
+	    id: string;
+	    title: string;
+	    category: string;
+	    detected: boolean;
+	    estimated_bytes: number;
+	    requires_elevation: boolean;
+	    reversible: boolean;
+	    summary: string;
+	    steps: string[];
+	    command: string;
+	    warning: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Workflow(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.title = source["title"];
+	        this.category = source["category"];
+	        this.detected = source["detected"];
+	        this.estimated_bytes = source["estimated_bytes"];
+	        this.requires_elevation = source["requires_elevation"];
+	        this.reversible = source["reversible"];
+	        this.summary = source["summary"];
+	        this.steps = source["steps"];
+	        this.command = source["command"];
+	        this.warning = source["warning"];
+	    }
 	}
 
 }
@@ -1040,6 +1177,45 @@ export namespace quarantine {
 		    }
 		    return a;
 		}
+	}
+
+}
+
+export namespace relocator {
+	
+	export class Recommendation {
+	    id: string;
+	    workload: string;
+	    source_path: string;
+	    source_drive: string;
+	    dest_drive: string;
+	    suggested_dest: string;
+	    size_bytes: number;
+	    method: string;
+	    env_var_name: string;
+	    performance_note: string;
+	    command_preview: string;
+	    rollback_guidance: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Recommendation(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.workload = source["workload"];
+	        this.source_path = source["source_path"];
+	        this.source_drive = source["source_drive"];
+	        this.dest_drive = source["dest_drive"];
+	        this.suggested_dest = source["suggested_dest"];
+	        this.size_bytes = source["size_bytes"];
+	        this.method = source["method"];
+	        this.env_var_name = source["env_var_name"];
+	        this.performance_note = source["performance_note"];
+	        this.command_preview = source["command_preview"];
+	        this.rollback_guidance = source["rollback_guidance"];
+	    }
 	}
 
 }
@@ -1447,6 +1623,187 @@ export namespace simulator {
 	        this.blocked_items = this.convertValues(source["blocked_items"], safety.BlockedItem);
 	        this.risk_breakdown = this.convertValues(source["risk_breakdown"], RiskBreakdown);
 	        this.impacts = this.convertValues(source["impacts"], ImpactNote);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
+export namespace snapshots {
+	
+	export class FolderDelta {
+	    path: string;
+	    category: string;
+	    baseline_bytes: number;
+	    current_bytes: number;
+	    delta_bytes: number;
+	    is_new: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new FolderDelta(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.category = source["category"];
+	        this.baseline_bytes = source["baseline_bytes"];
+	        this.current_bytes = source["current_bytes"];
+	        this.delta_bytes = source["delta_bytes"];
+	        this.is_new = source["is_new"];
+	    }
+	}
+	export class Snapshot {
+	    snapshot_id: string;
+	    drive_id: string;
+	    scan_id: string;
+	    total_used_bytes: number;
+	    total_free_bytes: number;
+	    is_incomplete: boolean;
+	    created_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Snapshot(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.snapshot_id = source["snapshot_id"];
+	        this.drive_id = source["drive_id"];
+	        this.scan_id = source["scan_id"];
+	        this.total_used_bytes = source["total_used_bytes"];
+	        this.total_free_bytes = source["total_free_bytes"];
+	        this.is_incomplete = source["is_incomplete"];
+	        this.created_at = source["created_at"];
+	    }
+	}
+	export class Comparison {
+	    drive_id: string;
+	    window: string;
+	    baseline_snapshot?: Snapshot;
+	    current_snapshot?: Snapshot;
+	    baseline_incomplete: boolean;
+	    total_used_delta: number;
+	    window_days: number;
+	    top_growing: FolderDelta[];
+	    top_shrinking: FolderDelta[];
+	    insight: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Comparison(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.drive_id = source["drive_id"];
+	        this.window = source["window"];
+	        this.baseline_snapshot = this.convertValues(source["baseline_snapshot"], Snapshot);
+	        this.current_snapshot = this.convertValues(source["current_snapshot"], Snapshot);
+	        this.baseline_incomplete = source["baseline_incomplete"];
+	        this.total_used_delta = source["total_used_delta"];
+	        this.window_days = source["window_days"];
+	        this.top_growing = this.convertValues(source["top_growing"], FolderDelta);
+	        this.top_shrinking = this.convertValues(source["top_shrinking"], FolderDelta);
+	        this.insight = source["insight"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+
+}
+
+export namespace twin {
+	
+	export class TwinEdge {
+	    edge_id: string;
+	    source_node_id: string;
+	    target_node_id: string;
+	    relation_type: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new TwinEdge(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.edge_id = source["edge_id"];
+	        this.source_node_id = source["source_node_id"];
+	        this.target_node_id = source["target_node_id"];
+	        this.relation_type = source["relation_type"];
+	    }
+	}
+	export class TwinNode {
+	    node_id: string;
+	    node_type: string;
+	    label: string;
+	    path: string;
+	    size_bytes: number;
+	    metadata: Record<string, string>;
+	    updated_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new TwinNode(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.node_id = source["node_id"];
+	        this.node_type = source["node_type"];
+	        this.label = source["label"];
+	        this.path = source["path"];
+	        this.size_bytes = source["size_bytes"];
+	        this.metadata = source["metadata"];
+	        this.updated_at = source["updated_at"];
+	    }
+	}
+	export class TwinGraph {
+	    nodes: TwinNode[];
+	    edges: TwinEdge[];
+	    updated_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new TwinGraph(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.nodes = this.convertValues(source["nodes"], TwinNode);
+	        this.edges = this.convertValues(source["edges"], TwinEdge);
+	        this.updated_at = source["updated_at"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

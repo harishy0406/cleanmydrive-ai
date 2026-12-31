@@ -4,9 +4,10 @@ import { DashboardPage } from './pages/DashboardPage';
 import { StorageAnalyzerPage } from './pages/StorageAnalyzerPage';
 import { RecommendationsPage } from './pages/RecommendationsPage';
 import { AskMyStoragePage } from './pages/AskMyStoragePage';
+import { StorageHistoryPage } from './pages/StorageHistoryPage';
+import { PreventiveOptimizationPage } from './pages/PreventiveOptimizationPage';
 import { CleanupHistoryPage } from './pages/CleanupHistoryPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { PlaceholderSectionPage } from './pages/PlaceholderSectionPage';
 import { backendService } from './services/backend';
 import type {
   AppConfig,
@@ -123,33 +124,9 @@ export function App() {
       case 'ask':
         return <AskMyStoragePage />;
       case 'history':
-        return (
-          <PlaceholderSectionPage
-            title="Storage History"
-            subtitle="Historical snapshots, Space Leak Detective, and exhaustion forecasts"
-            phase="Phase 6"
-            highlights={[
-              '24-hour, 7-day, and 30-day folder growth diffs across snapshots',
-              'Space Leak Detective attributing continuous growth and post-cleanup regrowth',
-              'Storage Budget & Early-Warning exhaustion forecasting',
-              'Interactive Storage Digital Twin topology map',
-            ]}
-          />
-        );
+        return <StorageHistoryPage drives={overview?.drives ?? []} />;
       case 'optimize':
-        return (
-          <PlaceholderSectionPage
-            title="Preventive Optimization"
-            subtitle="Intelligent multi-drive relocation, AI Model Manager & guided system optimization"
-            phase="Phase 6"
-            highlights={[
-              'Intelligent Storage Relocation with checksum verification and rollback',
-              'AI Model Storage Manager for GGUF, Ollama, Hugging Face & duplicate checkpoints',
-              'Project Lifecycle Cleanup for inactive dev & media artifacts',
-              'Opt-in Docker prune, WSL2 VHDX compaction, and Hibernation workflows',
-            ]}
-          />
-        );
+        return <PreventiveOptimizationPage />;
       case 'cleanup-history':
         return <CleanupHistoryPage />;
       case 'settings':

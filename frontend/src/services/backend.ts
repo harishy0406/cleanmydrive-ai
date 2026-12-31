@@ -1,13 +1,16 @@
 import {
+  AnalyzeSpaceLeaks,
   AskMyStorage,
   BuildCleanupPreview,
   BuildProjectCleanupPreview,
   CancelScan,
   ClearAIConversations,
+  CompareStorageSnapshots,
   DeleteAIModel,
   DeleteQuarantineItem,
   ExecuteCleanup,
   ExecuteProjectCleanup,
+  ForecastDriveExhaustion,
   GetAIConversationMessages,
   GetAIModelCatalog,
   GetAIStatus,
@@ -18,12 +21,17 @@ import {
   GetEvidenceForMatch,
   GetLatestDetection,
   GetLatestScan,
+  GetOptimizationWorkflows,
   GetQuarantineVault,
+  GetRelocationRecommendations,
   GetRuleCatalog,
   GetScanChildren,
   GetScanHistory,
+  GetStorageBudgets,
+  GetStorageDigitalTwin,
   GetStorageMemory,
   GetStorageOverview,
+  GetStorageSnapshots,
   GetUserDirectories,
   InvestigateFolder,
   ListAIConversations,
@@ -38,6 +46,7 @@ import {
   SimulateScenario,
   StartScan,
   UpdateConfig,
+  UpdateStorageBudget,
 } from '../../wailsjs/go/app/App';
 import { app as wailsApp, config as wailsConfig } from '../../wailsjs/go/models';
 import { EventsOn } from '../../wailsjs/runtime/runtime';
@@ -54,8 +63,11 @@ import type {
   DirNode,
   EvidenceReport,
   ExecutionReport,
+  ExhaustionForecast,
   HistoryRecord,
+  OptimizationWorkflow,
   QuarantineVaultSummary,
+  RelocationRecommendation,
   RuleSummary,
   ScanMode,
   ScanProgress,
@@ -63,8 +75,13 @@ import type {
   ScanSummary,
   ScenarioParams,
   SimulationResult,
+  Snapshot,
+  SnapshotComparison,
+  SpaceLeak,
+  StorageBudget,
   StorageMemorySummary,
   StorageOverview,
+  TwinGraph,
   UnknownFolderInvestigation,
   UserDirectories,
 } from '../types/app';
@@ -376,5 +393,55 @@ export const backendService = {
   async resetStorageMemory(): Promise<void> {
     if (!hasWailsRuntime()) return;
     return ResetStorageMemory();
+  },
+
+  async getStorageSnapshots(driveID = '', limit = 30): Promise<Snapshot[]> {
+    if (!hasWailsRuntime()) return [];
+    return ((await GetStorageSnapshots(driveID, limit)) ?? []) as unknown as Snapshot[];
+  },
+
+  async compareStorageSnapshots(driveID = '', window = '7d'): Promise<SnapshotComparison | null> {
+    if (!hasWailsRuntime()) return null;
+    return (await CompareStorageSnapshots(driveID, window)) as unknown as SnapshotComparison;
+  },
+
+  async analyzeSpaceLeaks(driveID = '', windowDays = 7): Promise<SpaceLeak[]> {
+    if (!hasWailsRuntime()) return [];
+    return ((await AnalyzeSpaceLeaks(driveID, windowDays)) ?? []) as unknown as SpaceLeak[];
+  },
+
+  async getStorageBudgets(): Promise<StorageBudget[]> {
+    if (!hasWailsRuntime()) return [];
+    return ((await GetStorageBudgets()) ?? []) as unknown as StorageBudget[];
+  },
+
+  async updateStorageBudget(
+    category: string,
+    limitGB: number,
+    thresholdPct: number,
+    enabled: boolean
+  ): Promise<void> {
+    if (!hasWailsRuntime()) return;
+    return UpdateStorageBudget(category, limitGB, thresholdPct, enabled);
+  },
+
+  async forecastDriveExhaustion(driveID = ''): Promise<ExhaustionForecast | null> {
+    if (!hasWailsRuntime()) return null;
+    return (await ForecastDriveExhaustion(driveID)) as unknown as ExhaustionForecast;
+  },
+
+  async getRelocationRecommendations(): Promise<RelocationRecommendation[]> {
+    if (!hasWailsRuntime()) return [];
+    return ((await GetRelocationRecommendations()) ?? []) as unknown as RelocationRecommendation[];
+  },
+
+  async getOptimizationWorkflows(): Promise<OptimizationWorkflow[]> {
+    if (!hasWailsRuntime()) return [];
+    return ((await GetOptimizationWorkflows()) ?? []) as unknown as OptimizationWorkflow[];
+  },
+
+  async getStorageDigitalTwin(): Promise<TwinGraph | null> {
+    if (!hasWailsRuntime()) return null;
+    return (await GetStorageDigitalTwin()) as unknown as TwinGraph;
   },
 };

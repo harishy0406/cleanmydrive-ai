@@ -47,6 +47,15 @@ vi.mock('./services/backend', () => ({
     clearAIConversations: vi.fn(),
     getStorageMemory: vi.fn().mockResolvedValue(null),
     resetStorageMemory: vi.fn(),
+    getStorageSnapshots: vi.fn().mockResolvedValue([]),
+    compareStorageSnapshots: vi.fn().mockResolvedValue(null),
+    analyzeSpaceLeaks: vi.fn().mockResolvedValue([]),
+    getStorageBudgets: vi.fn().mockResolvedValue([]),
+    updateStorageBudget: vi.fn(),
+    forecastDriveExhaustion: vi.fn().mockResolvedValue(null),
+    getRelocationRecommendations: vi.fn().mockResolvedValue([]),
+    getOptimizationWorkflows: vi.fn().mockResolvedValue([]),
+    getStorageDigitalTwin: vi.fn().mockResolvedValue(null),
   },
 }));
 
