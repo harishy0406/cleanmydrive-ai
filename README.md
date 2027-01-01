@@ -178,29 +178,7 @@ npm run build
 
 ---
 
-## Development Status
-
-| Phase | Scope | Status |
-|---|---|---|
-| **Phase 1** | Wails foundation, SQLite schema, config, Windows drive discovery & UI shell | Merged ([PR #1](https://github.com/harishy0406/cleanmydrive-ai/pull/1)) |
-| **Phase 2** | Concurrent filesystem scanner, junction guards, live progress & Storage Analyzer UI | Merged ([PR #2](https://github.com/harishy0406/cleanmydrive-ai/pull/2)) |
-| **Phase 3** | Declarative YAML rules, App Footprint Detective, AI Model Manager & Project Lifecycle | Merged ([PR #3](https://github.com/harishy0406/cleanmydrive-ai/pull/3)) |
-| **Phase 4** | 3-Tier Safety, Evidence Score, What-If Simulator, Quarantine Vault & Crash-Safe Cleanup | Merged ([PR #4](https://github.com/harishy0406/cleanmydrive-ai/pull/4), [PR #5](https://github.com/harishy0406/cleanmydrive-ai/pull/5)) |
-| **Phase 5** | Local `llama.cpp` AI, Personal Storage Memory & Ask My Storage | Merged ([PR #6](https://github.com/harishy0406/cleanmydrive-ai/pull/6)) |
-| **Phase 6** | Snapshots, Space Leak Detective, Budgets, Relocation, Workflows & Storage Digital Twin | Merged ([PR #7](https://github.com/harishy0406/cleanmydrive-ai/pull/7)) |
-| **Phase 7** | Unified Dashboard polish, security hardening, CI/CD & Windows installer release | Next |
-
----
-
 ## Documentation
 
 - [Safety, Evidence & Recovery Architecture](docs/SAFETY.md)
 - [Local AI & Personal Storage Memory Design](docs/AI_DESIGN.md)
-
----
-
-## Author
-
-**M Harish Gautham**  
-M.Tech in Software Engineering  
-Project: **CleanMyDrive AI**
